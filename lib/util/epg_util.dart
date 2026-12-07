@@ -1,117 +1,378 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_tv_live/entity/play_channel_list_model.dart';
 import 'package:easy_tv_live/util/date_util.dart';
 import 'package:easy_tv_live/util/http_util.dart';
 import 'package:easy_tv_live/util/log_util.dart';
-import 'package:gzip/gzip.dart';
 import 'package:xml/xml.dart';
+import 'package:xml/xml_events.dart';
 
-/// channel_name : "CCTV1"
-/// date : ""
-/// epg_data : []
+import 'source_cache.dart';
+import 'tv_performance.dart';
+
+part 'epg_index.dart';
+
 class EpgUtil {
   EpgUtil._();
 
-  static final _EPGMap = <String, EpgModel>{};
-  static Iterable<XmlElement>? _programmes;
-  static CancelToken? _cancelToken;
+  static const _disk = SourceCache(
+    'epg-index-v1',
+    capacityBytes: 12 * 1024 * 1024,
+    maxEntries: 8,
+  );
+  static const _rawDisk = SourceCache(
+    'epg-v1',
+    capacityBytes: 12 * 1024 * 1024,
+    maxEntries: 8,
+  );
+  static const _freshFor = Duration(hours: 4);
+  static final _epgCache = <String, EpgModel>{};
+  static Future<EpgIndex?>? _xmlGuide;
+  static Future<EpgChannelLogos?>? _channelLogos;
+  static CancelToken? _fallbackRequest;
+  static CancelToken? _guideRequest;
+  static CancelToken? _refreshingGuide;
+  static String? _pendingGuideUrl;
+  static String? _guideUrl;
+  static DateTime? _lastGuideCheck;
+  static DateTime? _lastRepairAttempt;
+
+  static Future<EpgChannelLogos?>? get channelLogos {
+    _startGuideLoad();
+    return _channelLogos;
+  }
 
   static Future<EpgModel?> getEpg(Channel? model) async {
     if (model == null) return null;
 
-    String channelKey = '';
-    String channel = '';
-    String date = '';
-    final isHasXml = _programmes != null && _programmes!.isNotEmpty;
-    LogUtil.v('加载EPG:::$isHasXml:::${_programmes?.length}');
-    if (model.id != null && model.id != '' && isHasXml) {
-      channelKey = model.id!;
-    } else {
-      channel = model.title!.replaceAll(' ', '').replaceAll('-', '');
-      date = DateUtil.formatDate(DateTime.now(), format: "yyyyMMdd");
-      channelKey = "$date-$channel";
-    }
+    _startGuideLoad();
+    final request = _guideRequest;
+    while (_xmlGuide != null) {
+      final current = _xmlGuide;
+      final guide = await current;
+      if (request != _guideRequest) return null;
+      if (current != _xmlGuide) continue;
+      if (guide == null || !guide.hasProgrammes) break;
 
-    if (_EPGMap.containsKey(channelKey)) {
-      final cacheModel = _EPGMap[channelKey]!;
-      LogUtil.v('命中EPG:::${cacheModel.toJson()}');
-      return cacheModel;
-    }
-
-    if (isHasXml) {
-      EpgModel epgModel = EpgModel(channelName: model.title, epgData: []);
-      for (var programme in _programmes!) {
-        final channel = programme.getAttribute('channel');
-        if (channel == model.id || channel == model.title) {
-          final start = programme.getAttribute('start')!;
-          final dateStart = DateUtil.formatDate(DateUtil.parseCustomDateTimeString(start), format: "HH:mm");
-          final stop = programme.getAttribute('stop')!;
-          final dateEnd = DateUtil.formatDate(DateUtil.parseCustomDateTimeString(stop), format: "HH:mm");
-          final title = programme.findAllElements('title').first.innerText;
-          epgModel.epgData!.add(EpgData(title: title, start: dateStart, end: dateEnd));
+      final schedule = await guide.programmesFor(model);
+      if (request != _guideRequest) return null;
+      if (current != _xmlGuide) continue;
+      if (guide._readFailed && request != null) {
+        final now = DateTime.now();
+        final lastRepair = _lastRepairAttempt;
+        if (lastRepair == null ||
+            now.difference(lastRepair) >= const Duration(minutes: 5)) {
+          _lastRepairAttempt = now;
+          unawaited(_refreshGuide(_links(_guideUrl!), request));
         }
       }
-      if (epgModel.epgData!.isEmpty) return null;
-      _EPGMap[channelKey] = epgModel;
-      return epgModel;
+      return schedule.isEmpty
+          ? null
+          : EpgModel(channelName: model.title, epgData: schedule);
     }
 
+    final channel = model.title?.replaceAll(' ', '').replaceAll('-', '') ?? '';
+    if (channel.isEmpty) return null;
+    final date = DateUtil.formatDate(DateTime.now(), format: 'yyyyMMdd');
+    final key = '$date-$channel';
+    final cached = _epgCache.remove(key);
+    if (cached != null) return _epgCache[key] = cached;
+    _fallbackRequest?.cancel();
+    final cancel = CancelToken();
+    _fallbackRequest = cancel;
     try {
-      _cancelToken?.cancel();
-      _cancelToken ??= CancelToken();
-      final epgRes = await HttpUtil().getRequest('https://epg.v1.mk/json?ch=$channel&date=$date', cancelToken: _cancelToken, isShowLoading: false);
-      LogUtil.v('epgRes:::$epgRes');
-      _cancelToken = null;
-      if (epgRes != null) {
-        LogUtil.v('epgRes:channelName::${epgRes['channel_name']}');
-        if (channel.contains(epgRes['channel_name'])) {
-          final epg = EpgModel.fromJson(epgRes);
-          _EPGMap[channelKey] = epg;
-          return epg;
-        }
+      final result = await HttpUtil().getRequest<Map<String, dynamic>>(
+        'https://epg.v1.mk/json',
+        queryParameters: {'ch': channel, 'date': date},
+        cancelToken: cancel,
+        isShowLoading: false,
+      );
+      if (cancel.isCancelled || request != _guideRequest) return null;
+      final name = result?['channel_name'];
+      if (result != null && name is String && channel.contains(name)) {
+        if (_epgCache.length >= 16) _epgCache.remove(_epgCache.keys.first);
+        return _epgCache[key] = EpgModel.fromJson(result);
       }
-    } catch (e) {
-      LogUtil.v('epgRes:error::$e');
+    } catch (error) {
+      LogUtil.v('加载备用节目单失败: $error');
+    } finally {
+      if (identical(_fallbackRequest, cancel)) _fallbackRequest = null;
     }
     return null;
   }
 
-  static loadEPGXML(String url) async {
-    int index = 0;
-    String uStr = url.replaceAll(' ', '').replaceAll('.xml/http', '.xml,http').replaceAll('.gz/http', '.gz,http');
-    final urlLink = uStr.split(',');
-    XmlDocument? tempXmlDocument;
-    while (tempXmlDocument == null && index < urlLink.length) {
-      final cUrl = urlLink[index];
-      if (cUrl.endsWith('.gz')) {
-        final res = await HttpUtil().getRequest(cUrl, isShowLoading: false, options: Options(responseType: ResponseType.bytes));
-        if (res != null) {
-          final zipper = GZip();
-          final decRes = await zipper.decompress(res);
-          String strRes = utf8.decode(decRes, allowMalformed: true);
-          tempXmlDocument = XmlDocument.parse(strRes);
-        } else {
-          tempXmlDocument = null;
-          index += 1;
-        }
-      } else {
-        final res = await HttpUtil().getRequest(cUrl, isShowLoading: false);
-        if (res != null) {
-          tempXmlDocument = XmlDocument.parse(res.toString());
-        } else {
-          tempXmlDocument = null;
-          index += 1;
-        }
-      }
-    }
-    _programmes = tempXmlDocument?.findAllElements('programme');
+  static void loadEPGXML(String url, {bool defer = false}) {
+    if (_guideUrl == url) return;
+    resetEPGXML();
+    _guideUrl = url;
+    _pendingGuideUrl = url;
+    if (!defer) _startGuideLoad();
   }
 
-  static resetEPGXML() {
-    LogUtil.v('****reset EPG Xml ****');
-    _programmes = null;
+  static void _startGuideLoad() {
+    final url = _pendingGuideUrl;
+    if (url != null) {
+      _pendingGuideUrl = null;
+      final request = _guideRequest = CancelToken();
+      _lastGuideCheck = DateTime.now();
+      _setGuide(_loadGuide(url, request));
+      return;
+    }
+    final lastCheck = _lastGuideCheck;
+    final activeUrl = _guideUrl;
+    final request = _guideRequest;
+    if (activeUrl != null &&
+        request != null &&
+        lastCheck != null &&
+        DateTime.now().difference(lastCheck) >= _freshFor) {
+      unawaited(_refreshGuide(_links(activeUrl), request));
+    }
+  }
+
+  static void _setGuide(Future<EpgIndex?> guide) {
+    _closeGuide();
+    _xmlGuide = guide;
+    _channelLogos = guide.then((value) => value?.logos);
+  }
+
+  static List<String> _links(String url) => url
+      .replaceAll(' ', '')
+      .replaceAll('.xml/http', '.xml,http')
+      .replaceAll('.gz/http', '.gz,http')
+      .split(',')
+      .where((link) => link.isNotEmpty)
+      .toList();
+
+  static Future<EpgIndex?> _loadGuide(String url, CancelToken request) async {
+    final links = _links(url);
+    for (final link in links) {
+      final cached = await _readCachedIndex(link, request);
+      if (request.isCancelled) {
+        await cached?.index.close();
+        return null;
+      }
+      if (cached == null) continue;
+      TvPerformance.cacheSource('epg', fromDisk: true);
+      final now = DateTime.now();
+      if (now.difference(cached.savedAt) >= _freshFor ||
+          !cached.index.covers(now)) {
+        unawaited(_refreshGuide(links, request));
+      }
+      return cached.index;
+    }
+    return _downloadGuide(links, request);
+  }
+
+  static Future<({EpgIndex index, DateTime savedAt})?> _readCachedIndex(
+    String link,
+    CancelToken request,
+  ) async {
+    final saved = await _disk.open(link);
+    if (saved != null) {
+      try {
+        if (request.isCancelled) {
+          await saved.file.close();
+          return null;
+        }
+        final index = await EpgIndex.open(saved.file);
+        if (index != null) {
+          if (index.hasProgrammes) {
+            return (index: index, savedAt: saved.savedAt);
+          }
+          await index.close();
+        } else {
+          // Older releases stored JSON under the same cache key.
+          final legacy = await _disk.read(link);
+          if (legacy != null) {
+            final snapshot = await Isolate.run(
+              () => EpgIndex.decodeLegacy(legacy.bytes).encode(),
+            );
+            final migrated = await _saveIndex(
+              link,
+              snapshot,
+              savedAt: legacy.savedAt,
+            );
+            if (migrated.hasProgrammes) {
+              return (index: migrated, savedAt: legacy.savedAt);
+            }
+            await migrated.close();
+          }
+        }
+      } catch (error) {
+        LogUtil.v('读取节目单索引失败: $error');
+      }
+    }
+
+    final raw = await _rawDisk.read(link);
+    if (request.isCancelled || raw == null) return null;
+    final parsed = await _parseGuide(raw.bytes, link);
+    if (request.isCancelled || parsed == null) return null;
+    final index = await _saveIndex(link, parsed, savedAt: raw.savedAt);
+    if (!index.hasProgrammes) {
+      await index.close();
+      return null;
+    }
+    return (index: index, savedAt: raw.savedAt);
+  }
+
+  static Future<void> _refreshGuide(
+    List<String> links,
+    CancelToken request,
+  ) async {
+    if (identical(_refreshingGuide, request)) return;
+    _refreshingGuide = request;
+    _lastGuideCheck = DateTime.now();
+    try {
+      final updated = await _downloadGuide(links, request);
+      if (!request.isCancelled && updated != null && updated.hasProgrammes) {
+        _setGuide(Future.value(updated));
+      } else {
+        await updated?.close();
+      }
+    } finally {
+      if (identical(_refreshingGuide, request)) _refreshingGuide = null;
+    }
+  }
+
+  static Future<EpgIndex?> _downloadGuide(
+    List<String> links,
+    CancelToken request,
+  ) async {
+    EpgIndex? logoOnly;
+    for (final link in links) {
+      try {
+        final response = await HttpUtil().getRequest<List<int>>(
+          link,
+          isShowLoading: false,
+          options: Options(responseType: ResponseType.bytes),
+          cancelToken: request,
+        );
+        if (request.isCancelled) return null;
+        if (response == null) continue;
+        final bytes = response is Uint8List
+            ? response
+            : Uint8List.fromList(response);
+        final parsed = await _parseGuide(bytes, link);
+        if (request.isCancelled) return null;
+        if (parsed == null) continue;
+        final index = EpgIndex.decode(parsed);
+        if (index.hasProgrammes) {
+          final saved = await _saveIndex(link, parsed);
+          if (request.isCancelled) {
+            await saved.close();
+            return null;
+          }
+          TvPerformance.cacheSource('epg', fromDisk: false);
+          return saved;
+        }
+        logoOnly ??= index;
+      } catch (error) {
+        LogUtil.v('加载节目单失败: $error');
+      }
+    }
+    return logoOnly;
+  }
+
+  static Future<Uint8List?> _parseGuide(Uint8List bytes, String link) async {
+    try {
+      return await Isolate.run(() async {
+        final index = await EpgIndex.parse(bytes, Uri.parse(link));
+        return index.encode();
+      });
+    } catch (error) {
+      LogUtil.v('解析节目单失败: $error');
+      return null;
+    }
+  }
+
+  static Future<EpgIndex> _saveIndex(
+    String link,
+    Uint8List snapshot, {
+    DateTime? savedAt,
+  }) async {
+    final memory = EpgIndex.decode(snapshot);
+    if (!memory.hasProgrammes) return memory;
+    try {
+      if (await _disk.write(link, snapshot, savedAt: savedAt)) {
+        final entry = await _disk.open(link);
+        if (entry != null) {
+          final index = await EpgIndex.open(entry.file);
+          if (index != null) {
+            unawaited(_rawDisk.remove(link));
+            return index;
+          }
+        }
+      }
+    } catch (error) {
+      LogUtil.v('无法保存节目单索引: $error');
+    }
+    return memory;
+  }
+
+  static void _closeGuide() {
+    final previous = _xmlGuide;
+    if (previous != null) {
+      unawaited(previous.then((guide) async => await guide?.close()));
+    }
+  }
+
+  static void resetEPGXML() {
+    _guideUrl = null;
+    _lastGuideCheck = null;
+    _lastRepairAttempt = null;
+    _pendingGuideUrl = null;
+    _closeGuide();
+    _xmlGuide = null;
+    _channelLogos = null;
+    _epgCache.clear();
+    _fallbackRequest?.cancel();
+    _fallbackRequest = null;
+    _guideRequest?.cancel();
+    _guideRequest = null;
+  }
+}
+
+class EpgChannelLogos {
+  final _byId = <String, Uri>{};
+  final _byName = <String, Uri>{};
+
+  Uri? forChannel(Channel channel) =>
+      _byId[channel.id] ??
+      _byId[channel.title] ??
+      _byName[channel.id?.trim().toLowerCase()] ??
+      _byName[channel.title?.trim().toLowerCase()];
+
+  void readXml(XmlDocument guide, Uri source) {
+    for (final channel in guide.rootElement.findElements('channel')) {
+      _readChannel(channel, source);
+    }
+  }
+
+  void _readChannel(XmlElement channel, Uri source) {
+    for (final icon in channel.findElements('icon')) {
+      final src = icon.getAttribute('src')?.trim();
+      final reference = src == null || src.isEmpty ? null : Uri.tryParse(src);
+      if (reference == null) continue;
+      final uri = source.resolveUri(reference);
+      if ((!uri.isScheme('https') && !uri.isScheme('http')) ||
+          uri.host.isEmpty) {
+        continue;
+      }
+
+      final id = channel.getAttribute('id')?.trim();
+      if (id != null && id.isNotEmpty) _byId.putIfAbsent(id, () => uri);
+      for (final name in channel.findElements('display-name')) {
+        final key = name.innerText.trim().toLowerCase();
+        if (key.isNotEmpty) _byName.putIfAbsent(key, () => uri);
+      }
+      break;
+    }
   }
 }
 
@@ -133,8 +394,38 @@ class EpgModel {
   String? date;
   List<EpgData>? epgData;
 
-  EpgModel copyWith({String? channelName, String? date, List<EpgData>? epgData}) =>
-      EpgModel(channelName: channelName ?? this.channelName, date: date ?? this.date, epgData: epgData ?? this.epgData);
+  int preferredProgrammeIndex(DateTime now, {DateTime? replayStart}) {
+    final programmes = epgData;
+    if (programmes == null || programmes.isEmpty) return 0;
+    if (replayStart != null) {
+      final replay = programmes.indexWhere(
+        (programme) => programme.startAt == replayStart,
+      );
+      if (replay >= 0) return replay;
+    }
+    final onAir = programmes.indexWhere(
+      (programme) => programme.isOnAirAt(now),
+    );
+    if (onAir >= 0) return onAir;
+
+    final localTime = DateUtil.formatDate(now, format: 'HH:mm');
+    final next = programmes.indexWhere((programme) {
+      final startAt = programme.startAt;
+      if (startAt != null) return startAt.isAfter(now);
+      return (programme.start?.compareTo(localTime) ?? 0) > 0;
+    });
+    return next >= 0 ? next : programmes.length - 1;
+  }
+
+  EpgModel copyWith({
+    String? channelName,
+    String? date,
+    List<EpgData>? epgData,
+  }) => EpgModel(
+    channelName: channelName ?? this.channelName,
+    date: date ?? this.date,
+    epgData: epgData ?? this.epgData,
+  );
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
@@ -153,22 +444,150 @@ class EpgModel {
 /// title : "今日说法-2024-214"
 
 class EpgData {
-  EpgData({this.desc, this.end, this.start, this.title});
+  EpgData({
+    this.desc,
+    String? end,
+    String? start,
+    this.title,
+    this.startAt,
+    this.endAt,
+  }) : _start = start,
+       _end = end;
+
+  static final _xmlTimePattern = RegExp(
+    r'^(\d{8})(\d{6})(?:\s*(Z|[+-]\d{4}))?$',
+  );
+
+  static EpgData? fromXml(XmlElement element) {
+    final startAt = _parseXmlTime(element.getAttribute('start'));
+    final endAt = _parseXmlTime(element.getAttribute('stop'));
+    final title = element.getElement('title')?.innerText;
+    if (startAt == null ||
+        endAt == null ||
+        !endAt.isAfter(startAt) ||
+        title == null) {
+      return null;
+    }
+    return EpgData(title: title, startAt: startAt, endAt: endAt);
+  }
+
+  static DateTime? _parseXmlTime(String? value) {
+    final parts = _xmlTimePattern.firstMatch(value?.trim() ?? '');
+    if (parts == null) return null;
+    return DateTime.tryParse('${parts[1]}T${parts[2]}${parts[3] ?? 'Z'}');
+  }
 
   EpgData.fromJson(dynamic json) {
     desc = json['desc'];
-    end = json['end'];
-    start = json['start'];
+    _end = json['end'];
+    _start = json['start'];
     title = json['title'];
   }
 
   String? desc;
-  String? end;
-  String? start;
+  String? _end;
+  String? _start;
   String? title;
+  DateTime? startAt;
+  DateTime? endAt;
+
+  String? get start => _start ??= _localTime(startAt);
+  String? get end => _end ??= _localTime(endAt);
+
+  static String? _localTime(DateTime? time) {
+    if (time == null) return null;
+    final local = time.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
+  bool canReplayAt(DateTime now) {
+    final begin = startAt;
+    final finish = endAt;
+    return begin != null &&
+        finish != null &&
+        finish.isAfter(begin) &&
+        begin.isBefore(now);
+  }
+
+  bool isOnAirAt(DateTime now) {
+    final begin = startAt;
+    final finish = endAt;
+    if (begin != null && finish != null) {
+      return !now.isBefore(begin) && now.isBefore(finish);
+    }
+    final startTime = start;
+    final endTime = end;
+    if (startTime == null || endTime == null) return false;
+    final time = DateUtil.formatDate(now, format: 'HH:mm');
+    return startTime.compareTo(endTime) <= 0
+        ? time.compareTo(startTime) >= 0 && time.compareTo(endTime) < 0
+        : time.compareTo(startTime) >= 0 || time.compareTo(endTime) < 0;
+  }
+
+  double? liveProgressAt(DateTime now) {
+    final begin = startAt;
+    final finish = endAt;
+    if (begin != null && finish != null) {
+      return _fraction(now.difference(begin), finish.difference(begin));
+    }
+
+    final startMinutes = _minutesOfDay(start);
+    final endMinutes = _minutesOfDay(end);
+    if (startMinutes == null ||
+        endMinutes == null ||
+        startMinutes == endMinutes) {
+      return null;
+    }
+    final time = now.toLocal();
+    const secondsPerDay = 24 * 60 * 60;
+    final length = ((endMinutes - startMinutes) * 60) % secondsPerDay;
+    final elapsed =
+        (time.hour * 3600 +
+            time.minute * 60 +
+            time.second -
+            startMinutes * 60) %
+        secondsPerDay;
+    return elapsed <= length ? elapsed / length : null;
+  }
+
+  double? replayProgressAt(Duration position) {
+    final begin = startAt;
+    final finish = endAt;
+    return begin != null && finish != null
+        ? _fraction(position, finish.difference(begin))
+        : null;
+  }
+
+  static double? _fraction(Duration elapsed, Duration total) =>
+      total > Duration.zero
+      ? (elapsed.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0)
+      : null;
+
+  static int? _minutesOfDay(String? time) {
+    final parts = time?.split(':');
+    if (parts == null || parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute == null ||
+        minute < 0 ||
+        minute > 59) {
+      return null;
+    }
+    return hour * 60 + minute;
+  }
 
   EpgData copyWith({String? desc, String? end, String? start, String? title}) =>
-      EpgData(desc: desc ?? this.desc, end: end ?? this.end, start: start ?? this.start, title: title ?? this.title);
+      EpgData(
+        desc: desc ?? this.desc,
+        end: end ?? this.end,
+        start: start ?? this.start,
+        title: title ?? this.title,
+        startAt: startAt,
+        endAt: endAt,
+      );
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};

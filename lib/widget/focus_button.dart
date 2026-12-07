@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../tv/tv_panel_style.dart';
+
 class FocusButton extends StatefulWidget {
   final String title;
   final bool selected;
   final GestureTapCallback? onTap;
   final ValueChanged<bool>? onFocusChange;
   final bool autofocus;
+  final bool tvStyle;
   final double? fontSize;
-  const FocusButton({super.key, this.title = '', this.selected = false, this.onTap, this.autofocus = false, this.onFocusChange, this.fontSize});
+  const FocusButton({super.key, this.title = '', this.selected = false, this.onTap, this.autofocus = false, this.onFocusChange, this.fontSize, this.tvStyle = false});
 
   @override
   State<FocusButton> createState() => _FocusButtonState();
@@ -49,8 +52,8 @@ class _FocusButtonState extends State<FocusButton> {
         },
         autofocus: widget.autofocus,
         child: PhysicalModel(
-          shadowColor: _isFocus ? Colors.redAccent : Colors.transparent,
-          elevation: _isFocus ? 30 : 0,
+          shadowColor: _isFocus && !widget.tvStyle ? Colors.redAccent : Colors.transparent,
+          elevation: _isFocus && !widget.tvStyle ? 30 : 0,
           color: Colors.transparent,
           shape: BoxShape.rectangle,
           child: GestureDetector(
@@ -63,18 +66,20 @@ class _FocusButtonState extends State<FocusButton> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               constraints: const BoxConstraints(minWidth: 60),
-              padding: _isFocus ? const EdgeInsets.symmetric(horizontal: 30, vertical: 10) : const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+              padding: _isFocus && !widget.tvStyle ? const EdgeInsets.symmetric(horizontal: 30, vertical: 10) : const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
               decoration: BoxDecoration(
                 color: buttonBackgroundColor(),
-                border: Border.all(
+                border: widget.tvStyle ? null : Border.all(
                   width: 1,
                   color: buttonBorderColor(),
                 ),
-                borderRadius: BorderRadius.circular(100),
+                borderRadius: widget.tvStyle ? BorderRadius.zero : BorderRadius.circular(100),
               ),
               child: Text(
                 widget.title,
-                style: TextStyle(color: buttonTextColor(), fontSize: widget.fontSize),
+                style: widget.tvStyle
+                    ? TvPanelStyle.settingsAction.copyWith(color: buttonTextColor(), fontSize: widget.fontSize)
+                    : TextStyle(color: buttonTextColor(), fontSize: widget.fontSize),
               ),
             ),
           ),
@@ -82,6 +87,10 @@ class _FocusButtonState extends State<FocusButton> {
   }
 
   Color buttonBackgroundColor() {
+    if (widget.tvStyle) {
+      if (_isFocus) return TvPanelStyle.focusFill;
+      return _isSelected ? TvPanelStyle.selected : TvPanelStyle.raised;
+    }
     if (_isSelected) {
       return Colors.transparent;
     }
@@ -99,6 +108,7 @@ class _FocusButtonState extends State<FocusButton> {
   }
 
   Color buttonTextColor() {
+    if (widget.tvStyle) return _isFocus ? TvPanelStyle.focusText : TvPanelStyle.text;
     if (_isSelected) {
       return Colors.redAccent;
     }

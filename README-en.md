@@ -34,9 +34,10 @@ EasyTV is a lightweight IPTV player that supports all platforms and Android TV l
 
 ⬇️ Down Arrow: Switch Channel
 
-⬅️ Left Arrow: Enter Settings
-
-➡️ Right Arrow: Switch Source Line
+- In full-screen live TV, Left and Right have no action.
+- In full-screen catch-up playback, Left moves backward and Right moves forward. Tap for 5 seconds, double-tap for 30 seconds, or keep tapping or hold to scrub. Press Back or select the current channel in the channel list to return to live TV on that channel.
+- Press Menu from the playback screen to open Settings.
+- The channel list closes after 30 seconds of inactivity by default. Change the timeout under Settings → Experimental Settings.
 
 🆗 OK Button: Confirm operation, display channel list
 

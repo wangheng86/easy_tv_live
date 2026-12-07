@@ -2,18 +2,18 @@ import 'dart:io';
 
 import 'package:easy_tv_live/provider/theme_provider.dart';
 import 'package:easy_tv_live/setting/qr_scan_page.dart';
-import 'package:easy_tv_live/setting/reward_page.dart';
 import 'package:easy_tv_live/setting/setting_font_page.dart';
 import 'package:easy_tv_live/setting/setting_remote.dart';
 import 'package:easy_tv_live/setting/subscribe_page.dart';
 import 'package:easy_tv_live/util/env_util.dart';
 import 'package:easy_tv_live/util/log_util.dart';
+import 'package:easy_tv_live/util/tv_performance.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_easyloading_plus/flutter_easyloading_plus.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:fvp/fvp.dart' as fvp;
+import 'package:easy_tv_live/util/playback_backend.dart';
 import 'package:provider/provider.dart';
 import 'package:sp_util/sp_util.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -26,6 +26,7 @@ import 'router_keys.dart';
 import 'setting/setting_page.dart';
 
 void main() async {
+  TvPerformance.startApp();
   WidgetsFlutterBinding.ensureInitialized();
   if (!EnvUtil.isMobile) {
     await windowManager.ensureInitialized();
@@ -46,14 +47,8 @@ void main() async {
   WakelockPlus.enable();
   LogUtil.init(isDebug: kDebugMode, tag: 'EasyTV');
   await SpUtil.getInstance();
-  fvp.registerWith(
-    options: {
-      'platforms': ['android', 'ios', 'windows', 'linux', 'macos'],
-      'video.decoders': ['D3D11', 'NVDEC', 'FFmpeg'],
-      'player': {'cc': '0', 'buffer': '3000+60000'},
-      'global': {'logLevel': 'Error'},
-    },
-  );
+  await EnvUtil.detectTvPlaybackCapabilities();
+  registerPlaybackBackend();
   runApp(
     MultiProvider(
       providers: [
@@ -81,7 +76,7 @@ class MyApp extends StatelessWidget {
           fontFamily = null;
         }
         return MaterialApp(
-          title: '极简TV',
+          title: EnvUtil.isTV() ? '电视' : '极简TV',
           theme: ThemeData(
             brightness: Brightness.dark,
             fontFamily: fontFamily,
@@ -100,8 +95,7 @@ class MyApp extends StatelessWidget {
             RouterKeys.subScribe: (BuildContext context) => const SubScribePage(),
             RouterKeys.setting: (BuildContext context) => const SettingPage(),
             RouterKeys.settingFont: (BuildContext context) => const SettingFontPage(),
-            RouterKeys.settingReward: (BuildContext context) => const RewardPage(),
-            RouterKeys.settingQrScan: (BuildContext context) => const QrScanPage(),
+            if (!EnvUtil.isTV()) RouterKeys.settingQrScan: (BuildContext context) => const QrScanPage(),
             RouterKeys.settingRemote: (BuildContext context) => const SettingRemote(),
           },
           localizationsDelegates: const [

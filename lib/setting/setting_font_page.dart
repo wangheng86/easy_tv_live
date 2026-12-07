@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../entity/font_model.dart';
+import '../tv/tv_panel_style.dart';
 import '../util/env_util.dart';
 
 class SettingFontPage extends StatefulWidget {
@@ -46,12 +47,11 @@ class _SettingFontPageState extends State<SettingFontPage> {
 
   @override
   Widget build(BuildContext context) {
+    final fontRowHeight = widget.isTV ? 64.0 : 80.0;
     return Scaffold(
-      backgroundColor: widget.isTV ? const Color(0xFF1E2022) : null,
       appBar: AppBar(
-        leading: widget.isTV ? const SizedBox.shrink() : null,
+        automaticallyImplyLeading: !widget.isTV,
         title: const Text('字体设置'),
-        backgroundColor: widget.isTV ? const Color(0xFF1E2022) : null,
       ),
       body: Consumer<ThemeProvider>(builder: (BuildContext context, ThemeProvider themeProvider, Widget? child) {
         return Column(
@@ -62,10 +62,7 @@ class _SettingFontPageState extends State<SettingFontPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '字体大小',
-                    style: TextStyle(fontSize: 17),
-                  ),
+                  Text('字体大小', style: widget.isTV ? TvPanelStyle.settingsItem : const TextStyle(fontSize: 17)),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 10,
@@ -73,10 +70,11 @@ class _SettingFontPageState extends State<SettingFontPage> {
                     children: List.generate(
                       _fontScales.length,
                       (index) => FocusButton(
+                        tvStyle: widget.isTV,
                         onTap: () {
                           themeProvider.setTextScale(_fontScales[index]);
                         },
-                        fontSize: 15,
+                        fontSize: widget.isTV ? null : 15,
                         title: '${_fontScales[index]}',
                         selected: themeProvider.textScaleFactor == _fontScales[index],
                       ),
@@ -95,25 +93,26 @@ class _SettingFontPageState extends State<SettingFontPage> {
                 itemBuilder: (context, index) {
                   final model = _fontList[index];
                   return ClipRRect(
-                    borderRadius: BorderRadius.circular(8.0),
+                    borderRadius: widget.isTV ? BorderRadius.zero : BorderRadius.circular(8.0),
                     child: Container(
-                      height: 80,
-                      color: const Color(0xFF2B2D30),
+                      height: fontRowHeight,
+                      color: widget.isTV ? TvPanelStyle.raised : const Color(0xFF2B2D30),
                       child: Stack(
                         children: [
                           Container(
-                            height: 80,
+                            height: fontRowHeight,
                             alignment: Alignment.center,
                             padding: const EdgeInsets.symmetric(horizontal: 15.0),
                             child: Row(
                               children: [
                                 Text(
                                   model.fontName!,
-                                  style: const TextStyle(fontSize: 17),
+                                  style: widget.isTV ? TvPanelStyle.settingsItem : const TextStyle(fontSize: 17),
                                 ),
                                 const Spacer(),
                                 Builder(builder: (context) {
                                   return FocusButton(
+                                    tvStyle: widget.isTV,
                                     selected: themeProvider.fontFamily == model.fontKey,
                                     onTap: themeProvider.fontFamily == model.fontKey
                                         ? null
@@ -163,7 +162,7 @@ class _SettingFontPageState extends State<SettingFontPage> {
                                 value: model.progress,
                                 minHeight: 2,
                                 backgroundColor: Colors.transparent,
-                                color: Colors.redAccent,
+                                color: widget.isTV ? TvPanelStyle.text : Colors.redAccent,
                               ),
                             )
                         ],

@@ -6,6 +6,9 @@ import 'package:sp_util/sp_util.dart';
 import '../util/font_util.dart';
 
 class ThemeProvider extends ChangeNotifier {
+  static const defaultChannelDrawerIdleSeconds = 30;
+  static const channelDrawerIdleOptions = [10, 15, 30, 60, 120];
+
   String _fontFamily = 'system';
   double _textScaleFactor = 1.0;
   String _fontUrl = '';
@@ -16,6 +19,7 @@ class ThemeProvider extends ChangeNotifier {
   bool _useLeftRightSelect = false;
   int _prePlaySerialNum = 1;
   int _timeoutSwitchLine = 15;
+  int _channelDrawerIdleSeconds = defaultChannelDrawerIdleSeconds;
   String? _remoteControlLink = '';
 
   bool get useAutoUpdate => _useAutoUpdate;
@@ -27,12 +31,17 @@ class ThemeProvider extends ChangeNotifier {
   bool get isBingBg => _isBingBg;
   int get prePlaySerialNum => _prePlaySerialNum;
   int get timeoutSwitchLine => _timeoutSwitchLine;
-  bool get isOpenRemoteControl => _remoteControlLink != null && _remoteControlLink!.isNotEmpty;
+  int get channelDrawerIdleSeconds => _channelDrawerIdleSeconds;
+  bool get isOpenRemoteControl =>
+      _remoteControlLink != null && _remoteControlLink!.isNotEmpty;
   String? get remoteControlLink => _remoteControlLink;
 
   ThemeProvider() {
     _useAutoUpdate = SpUtil.getBool('autoUpdate', defValue: false)!;
-    _useLightVersionCheck = SpUtil.getBool('lightVersionCheck', defValue: true)!;
+    _useLightVersionCheck = SpUtil.getBool(
+      'lightVersionCheck',
+      defValue: true,
+    )!;
     _useDataValueProxy = SpUtil.getInt('dataValueProxy', defValue: 1)!;
     _fontFamily = SpUtil.getString('appFontFamily', defValue: 'system')!;
     _fontUrl = SpUtil.getString('appFontUrl', defValue: '')!;
@@ -40,6 +49,10 @@ class ThemeProvider extends ChangeNotifier {
     _isBingBg = SpUtil.getBool('bingBg', defValue: false)!;
     _prePlaySerialNum = SpUtil.getInt('prePlaySerialNum', defValue: 1)!;
     _timeoutSwitchLine = SpUtil.getInt('timeoutSwitchLine', defValue: 15)!;
+    final drawerIdleSeconds = SpUtil.getInt('channelDrawerIdleSeconds');
+    if (channelDrawerIdleOptions.contains(drawerIdleSeconds)) {
+      _channelDrawerIdleSeconds = drawerIdleSeconds!;
+    }
     _remoteControlLink = SpUtil.getString('remoteControlLink', defValue: '');
     if (_fontFamily != 'system') {
       FontUtil().loadFont(_fontUrl, _fontFamily);
@@ -99,6 +112,16 @@ class ThemeProvider extends ChangeNotifier {
   void setTimeoutSwitchLine(int val) {
     SpUtil.putInt('timeoutSwitchLine', val);
     _timeoutSwitchLine = val;
+    notifyListeners();
+  }
+
+  void setChannelDrawerIdleSeconds(int seconds) {
+    if (!channelDrawerIdleOptions.contains(seconds) ||
+        seconds == _channelDrawerIdleSeconds) {
+      return;
+    }
+    SpUtil.putInt('channelDrawerIdleSeconds', seconds);
+    _channelDrawerIdleSeconds = seconds;
     notifyListeners();
   }
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:easy_tv_live/tv/tv_panel_style.dart';
 import 'package:easy_tv_live/widget/update_download_btn.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading_plus/flutter_easyloading_plus.dart';
@@ -67,9 +68,9 @@ class CheckVersionUtil {
           child: Container(
             width: isTV || !EnvUtil.isMobile ? 600 : 300,
             decoration: BoxDecoration(
-              color: const Color(0xFF2B2D30),
-              borderRadius: BorderRadius.circular(8),
-              gradient: const LinearGradient(
+              color: isTV ? TvPanelStyle.solidSurface : const Color(0xFF2B2D30),
+              borderRadius: isTV ? BorderRadius.zero : BorderRadius.circular(8),
+              gradient: isTV ? null : const LinearGradient(
                 colors: [Color(0xff6D6875), Color(0xffB4838D), Color(0xffE5989B)],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -84,7 +85,7 @@ class CheckVersionUtil {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       alignment: Alignment.center,
-                      child: Text('${S.current.findNewVersion}🚀', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+                      child: Text(S.current.findNewVersion, style: isTV ? TvPanelStyle.settingsTitle : const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
                     ),
                     Positioned(
                       right: 0,
@@ -104,8 +105,8 @@ class CheckVersionUtil {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '🎒 v${CheckVersionUtil.latestVersionEntity!.latestVersion}${S.current.updateContent}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                        '版本 ${CheckVersionUtil.latestVersionEntity!.latestVersion} · ${S.current.updateContent}',
+                        style: isTV ? TvPanelStyle.settingsItem : const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                       ),
                       Padding(padding: const EdgeInsets.all(20), child: Text('${CheckVersionUtil.latestVersionEntity!.latestMsg}')),
                     ],

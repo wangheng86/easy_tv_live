@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:easy_tv_live/provider/download_provider.dart';
+import 'package:easy_tv_live/tv/tv_panel_style.dart';
 import 'package:easy_tv_live/util/env_util.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -22,11 +23,12 @@ class _UpdateDownloadBtnState extends State<UpdateDownloadBtn> {
 
   @override
   Widget build(BuildContext context) {
+    final isTV = EnvUtil.isTV();
     return Consumer<DownloadProvider>(
       builder: (BuildContext context, DownloadProvider provider, Widget? child) {
         return provider.isDownloading
             ? ClipRRect(
-                borderRadius: BorderRadius.circular(44),
+                borderRadius: isTV ? BorderRadius.zero : BorderRadius.circular(44),
                 child: SizedBox(
                   height: 44,
                   width: btnWidth,
@@ -37,8 +39,8 @@ class _UpdateDownloadBtnState extends State<UpdateDownloadBtn> {
                       Positioned.fill(
                         child: LinearProgressIndicator(
                           value: provider.progress,
-                          backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
-                          color: Colors.redAccent,
+                          backgroundColor: isTV ? TvPanelStyle.raised : Colors.redAccent.withValues(alpha: 0.2),
+                          color: isTV ? Colors.white30 : Colors.redAccent,
                         ),
                       ),
                       Text('下载中...${(provider.progress * 100).toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white)),
@@ -51,8 +53,13 @@ class _UpdateDownloadBtnState extends State<UpdateDownloadBtn> {
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           fixedSize: Size(btnWidth, 44),
-          backgroundColor: _isFocusDownload ? Colors.redAccent : Colors.redAccent.withValues(alpha: 0.3),
-          elevation: _isFocusDownload ? 10 : 0,
+          shape: isTV ? const RoundedRectangleBorder() : null,
+          textStyle: isTV ? TvPanelStyle.settingsAction : null,
+          backgroundColor: isTV
+              ? (_isFocusDownload ? TvPanelStyle.focusFill : TvPanelStyle.raised)
+              : (_isFocusDownload ? Colors.redAccent : Colors.redAccent.withValues(alpha: 0.3)),
+          foregroundColor: isTV && _isFocusDownload ? TvPanelStyle.focusText : TvPanelStyle.text,
+          elevation: _isFocusDownload && !isTV ? 10 : 0,
           overlayColor: Colors.transparent,
         ),
         autofocus: true,
@@ -68,7 +75,7 @@ class _UpdateDownloadBtnState extends State<UpdateDownloadBtn> {
             Navigator.of(context).pop(true);
           }
         },
-        child: Text(S.current.update, style: const TextStyle(color: Colors.white)),
+        child: Text(S.current.update),
       ),
     );
   }

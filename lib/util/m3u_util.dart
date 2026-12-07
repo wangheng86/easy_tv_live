@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:easy_tv_live/entity/play_channel_list_model.dart';
 import 'package:easy_tv_live/util/date_util.dart';
 import 'package:easy_tv_live/util/env_util.dart';
@@ -13,6 +15,8 @@ import '../entity/sub_scribe_model.dart';
 import '../generated/l10n.dart';
 import '../tv/tv_setting_page.dart';
 import 'log_util.dart';
+import 'source_cache.dart';
+import 'tv_performance.dart';
 
 class M3uUtil {
   M3uUtil._();
@@ -23,84 +27,129 @@ class M3uUtil {
 
   static String? currentPlayChannelLink = '';
 
-  // 获取默认的m3u文件
-  static Future<PlayChannelListModel?> getDefaultM3uData() async {
-    _serialNumMap.clear();
-    String m3uData = '';
+  static const _disk = SourceCache('m3u-v1');
+  static int _loadRequest = 0;
+  static CancelToken? _networkRequest;
+
+  static Future<PlayChannelListModel?> getDefaultM3uData({
+    ValueChanged<PlayChannelListModel>? onRefresh,
+  }) async {
+    final request = ++_loadRequest;
+    _networkRequest?.cancel();
+    final network = _networkRequest = CancelToken();
     final models = await getLocalData();
-    if (models.isNotEmpty) {
-      final defaultModel = models.firstWhere((element) => element.selected == true, orElse: () => models.first);
-      currentPlayChannelLink = defaultModel.link;
-      if (defaultModel.local == true) {
-        File m3uFile = File(defaultModel.link!);
-        final isExit = await m3uFile.exists();
-        LogUtil.v('本地数据是否存在${defaultModel.link}::::::$isExit');
-        if (isExit) {
-          m3uData = await m3uFile.readAsString();
-          await SpUtil.putString('m3u_cache', m3uData);
-        } else {
-          EasyLoading.showToast(S.current.noFile);
-          return null;
-        }
+    final selected = _selectedSource(models);
+    if (models.isEmpty) await saveLocalData([selected]);
+    final link = selected.link!;
+    final url = link == 'default' ? EnvUtil.videoDefaultChannelHost() : link;
+
+    PlayChannelListModel? playlist;
+    if (selected.local == true) {
+      final file = File(link);
+      if (await file.exists()) {
+        playlist = await _parsePlaylist(await file.readAsString(), url);
       } else {
-        final newRes = await HttpUtil().getRequest(defaultModel.link == 'default' ? EnvUtil.videoDefaultChannelHost() : defaultModel.link!);
-        if (newRes != null) {
-          LogUtil.v('已获取新数据::::::');
-          m3uData = newRes;
-          await SpUtil.putString('m3u_cache', m3uData);
-        } else {
-          final oldRes = SpUtil.getString('m3u_cache', defValue: '');
-          if (oldRes != '') {
-            LogUtil.v('已获取到历史保存的数据::::::');
-            m3uData = oldRes!;
-          }
-        }
+        EasyLoading.showToast(S.current.noFile);
       }
-      if (m3uData.isEmpty) {
-        return null;
+    } else if (EnvUtil.isTV()) {
+      final cached = await _disk.read(url);
+      final raw = cached == null ? null : utf8.decode(cached.bytes, allowMalformed: true);
+      if (raw != null) playlist = await _parsePlaylist(raw, url);
+      if (playlist != null) {
+        TvPerformance.cacheSource('playlist', fromDisk: true);
+        unawaited(_refreshPlaylist(url, link, raw!, request, network, onRefresh));
+      } else {
+        playlist = (await _downloadPlaylist(url, network))?.playlist;
       }
     } else {
-      m3uData = await _fetchData();
-      final defaultModel = SubScribeModel(
-        time: DateUtil.formatDate(DateTime.now(), format: DateFormats.full),
-        link: 'default',
-        selected: true,
-      );
-      await saveLocalData([defaultModel]);
-      currentPlayChannelLink = defaultModel.link;
-    }
-    String ua = '';
-    if (currentPlayChannelLink!.startsWith('http')) {
-      Uri.parse(currentPlayChannelLink!).queryParameters.forEach((key, value) {
-        if (key == 'ua') {
-          ua = value;
-        }
-      });
-    }
-    final channelModels = await _parseM3u(m3uData, ua);
-    if (channelModels.playList!.isNotEmpty) {
-      int index = 1;
-      for (int i = 0; i < channelModels.playList!.length; i++) {
-        final playModel = channelModels.playList![i];
-        if (playModel.channel?.isNotEmpty ?? false) {
-          for (int j = 0; j < playModel.channel!.length; j++) {
-            final channel = playModel.channel![j];
-            channel.serialNum = index;
-            channel.groupIndex = i;
-            channel.channelIndex = j;
-            _serialNumMap[index.toString()] = channel;
-            index += 1;
-          }
-        }
+      final response = await HttpUtil().getRequest<String>(url);
+      final raw = response ?? SpUtil.getString('m3u_cache', defValue: '')!;
+      playlist = await _parsePlaylist(raw, url);
+      if (playlist != null && response != null) {
+        await SpUtil.putString('m3u_cache', raw);
       }
     }
-    return channelModels;
+    if (request != _loadRequest) return null;
+    currentPlayChannelLink = link;
+    activatePlaylist(playlist);
+    return playlist;
+  }
+
+  static SubScribeModel _selectedSource(List<SubScribeModel> models) {
+    if (models.isNotEmpty) {
+      return models.firstWhere((model) => model.selected == true, orElse: () => models.first);
+    }
+    return SubScribeModel(
+      time: DateUtil.formatDate(DateTime.now(), format: DateFormats.full),
+      link: 'default',
+      selected: true,
+    );
+  }
+
+  static Future<({String raw, PlayChannelListModel playlist})?> _downloadPlaylist(String url, CancelToken request) async {
+    try {
+      final raw = await HttpUtil().getRequest<String>(url, isShowLoading: false, cancelToken: request);
+      if (raw == null || request.isCancelled) return null;
+      final playlist = await _parsePlaylist(raw, url);
+      if (playlist == null || request.isCancelled) return null;
+      await _disk.write(url, utf8.encode(raw));
+      TvPerformance.cacheSource('playlist', fromDisk: false);
+      return (raw: raw, playlist: playlist);
+    } catch (error) {
+      LogUtil.v('刷新播放列表失败: $error');
+      return null;
+    }
+  }
+
+  static Future<void> _refreshPlaylist(
+    String url,
+    String link,
+    String previous,
+    int request,
+    CancelToken network,
+    ValueChanged<PlayChannelListModel>? onRefresh,
+  ) async {
+    final update = await _downloadPlaylist(url, network);
+    if (request != _loadRequest || update == null || onRefresh == null || previous == update.raw) return;
+    final selected = _selectedSource(await getLocalData());
+    if (request == _loadRequest && selected.link == link) onRefresh(update.playlist);
+  }
+
+  static Future<PlayChannelListModel?> _parsePlaylist(String raw, String url) async {
+    try {
+      final ua = Uri.tryParse(url)?.queryParameters['ua'] ?? '';
+      final model = await _parseM3u(raw, ua);
+      var serial = 1;
+      final groups = model.playList!;
+      for (var group = 0; group < groups.length; group++) {
+        final channels = groups[group].channel ?? const [];
+        for (var index = 0; index < channels.length; index++) {
+          final channel = channels[index];
+          channel.serialNum = serial++;
+          channel.groupIndex = group;
+          channel.channelIndex = index;
+        }
+      }
+      return groups.any((group) => group.channel?.any((channel) => channel.urls?.isNotEmpty ?? false) ?? false)
+          ? model
+          : null;
+    } catch (error) {
+      LogUtil.v('解析播放列表失败: $error');
+      return null;
+    }
+  }
+
+  static void activatePlaylist(PlayChannelListModel? model) {
+    _serialNumMap.clear();
+    for (final group in model?.playList ?? const <PlayModel>[]) {
+      for (final channel in group.channel ?? const <Channel>[]) {
+        _serialNumMap[channel.serialNum.toString()] = channel;
+      }
+    }
   }
 
   static Future<bool> isChangeChannelLink() async {
-    final models = await getLocalData();
-    final defaultModel = models.firstWhere((element) => element.selected == true, orElse: () => models.first);
-    return currentPlayChannelLink != defaultModel.link;
+    return currentPlayChannelLink != _selectedSource(await getLocalData()).link;
   }
 
   // 获取本地m3u数据
@@ -116,17 +165,6 @@ class M3uUtil {
   static Future<bool> saveLocalData(List<SubScribeModel> models) async {
     final res = await SpUtil.putObjectList('local_m3u', models.map((e) => e.toJson()).toList());
     return res ?? false;
-  }
-
-  static Future<String> _fetchData() async {
-    final defaultM3u = EnvUtil.videoDefaultChannelHost();
-    final res = await HttpUtil().getRequest(defaultM3u);
-    if (res == null) {
-      EasyLoading.showToast(S.current.getDefaultError);
-      return '';
-    } else {
-      return res;
-    }
   }
 
   static bool isLiveLink(String link) {
@@ -146,7 +184,7 @@ class M3uUtil {
       String tempGroupTitle = '';
       String tempChannelName = '';
       for (int i = 0; i < lines.length - 1; i++) {
-        String line = lines[i];
+        final line = lines[i];
         if (line.startsWith('#EXTM3U')) {
           List<String> params = line.replaceAll('"', '').split(' ');
           final tvgUrl = params.firstWhere((element) => element.startsWith('x-tvg-url'), orElse: () => '');
@@ -154,9 +192,6 @@ class M3uUtil {
             playListModel.epgUrl = tvgUrl.split('=').last;
           }
         } else if (line.startsWith('#EXTINF:')) {
-          if (line.startsWith('#EXTINF:-1,')) {
-            line = line.replaceFirst('#EXTINF:-1,', '#EXTINF:-1 ');
-          }
           final lineList = line.split(',');
           List<String> params = lineList.first.replaceAll('"', '').split(' ');
           final groupStr = params.firstWhere((element) => element.startsWith('group-title='), orElse: () => 'group-title=${S.current.defaultText}');
@@ -198,7 +233,7 @@ class M3uUtil {
                 channel.urls!.add(lineNext);
               }
               i += 1;
-            } else if (isLiveLink(lines[i + 2])) {
+            } else if (i + 2 < lines.length && isLiveLink(lines[i + 2])) {
               if (lines[i + 2].contains('#')) {
                 channel.urls!.addAll(lines[i + 2].split('#'));
               } else {
@@ -272,11 +307,12 @@ class M3uUtil {
     return Navigator.push<bool>(
       context,
       PageRouteBuilder(
+        opaque: !EnvUtil.isTV(),
         pageBuilder: (context, animation, secondaryAnimation) {
           return const TvSettingPage();
         },
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          var begin = const Offset(0.0, -1.0);
+          final begin = EnvUtil.isTV() ? const Offset(-1, 0) : const Offset(0, -1);
           var end = Offset.zero;
           var curve = Curves.ease;
 

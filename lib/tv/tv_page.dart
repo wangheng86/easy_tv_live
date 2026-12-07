@@ -1,30 +1,36 @@
 import 'dart:async';
 
 import 'package:easy_tv_live/entity/play_channel_list_model.dart';
+import 'package:easy_tv_live/provider/theme_provider.dart';
 import 'package:easy_tv_live/tv/tv_channel_drawer_page.dart';
+import 'package:easy_tv_live/util/epg_util.dart';
 import 'package:easy_tv_live/util/latency_checker_util.dart';
 import 'package:easy_tv_live/util/m3u_util.dart';
-import 'package:easy_tv_live/widget/date_position_widget.dart';
 import 'package:easy_tv_live/widget/empty_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:sp_util/sp_util.dart';
+import 'package:flutter_easyloading_plus/flutter_easyloading_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../util/log_util.dart';
-import '../widget/video_hold_bg.dart';
+import 'sony_tv_playback.dart';
 
 class TvPage extends StatefulWidget {
   final PlayChannelListModel? channelListModel;
   final Function(Channel? newChannel)? onTapChannel;
+  final bool Function(Channel channel, EpgData programme)? onPlayCatchup;
+  final VoidCallback? onReturnToLive;
+  final EpgData? catchupProgramme;
+  final bool catchupCompleted;
+  final int playbackRequest;
+  final int channelDrawerIdleSeconds;
   final int channelSerialNum;
   final VideoPlayerController? controller;
-  final Future<void> Function([FocusNode? videoNode])? changeChannelSources;
+  final SonyTvPlayback? sonyPlayback;
+  final bool isStarting;
   final GestureTapCallback? onChangeSubSource;
   final String? toastString;
   final bool isLandscape;
-  final bool isBuffering;
   final bool isPlaying;
   final double aspectRatio;
 
@@ -32,12 +38,19 @@ class TvPage extends StatefulWidget {
     super.key,
     this.channelListModel,
     this.onTapChannel,
+    this.onPlayCatchup,
+    this.onReturnToLive,
+    this.catchupProgramme,
+    this.catchupCompleted = false,
+    this.playbackRequest = 0,
+    this.channelDrawerIdleSeconds =
+        ThemeProvider.defaultChannelDrawerIdleSeconds,
     this.controller,
-    this.changeChannelSources,
+    this.sonyPlayback,
+    this.isStarting = false,
     this.onChangeSubSource,
     this.toastString,
     this.isLandscape = false,
-    this.isBuffering = false,
     this.isPlaying = false,
     this.aspectRatio = 16 / 9,
     required this.channelSerialNum,
@@ -48,18 +61,233 @@ class TvPage extends StatefulWidget {
 }
 
 class _TvPageState extends State<TvPage> {
+  static const _playbackStatusDuration = Duration(seconds: 4);
+  static const _tapWindow = Duration(milliseconds: 280);
+  static const _holdDelay = Duration(milliseconds: 350);
+  static const _holdInterval = Duration(milliseconds: 120);
+  static const _seekStepSeconds = 5;
+  static const _doubleTapSeconds = 30;
+  static final _channelDirections = <LogicalKeyboardKey, int>{
+    LogicalKeyboardKey.arrowUp: -1,
+    LogicalKeyboardKey.arrowDown: 1,
+    LogicalKeyboardKey.channelUp: 1,
+    LogicalKeyboardKey.channelDown: -1,
+  };
   final _videoNode = FocusNode();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _channelCursors = <int, int>{};
 
   bool _debounce = true;
   Timer? _timer;
   Timer? _digitTimer;
-  Timer? _cancelTimer;
+  Timer? _playbackStatusTimer;
+  Timer? _drawerIdleTimer;
+  Timer? _seekTimer;
+  Timer? _holdTimer;
+  LogicalKeyboardKey? _heldArrow;
+  int _tapDirection = 0;
+  int _tapCount = 0;
+  int _scrubGeneration = 0;
+  bool _isHoldingArrow = false;
+  Duration? _scrubPosition;
 
   bool _drawerIsOpen = false;
+  bool _isPlaybackStatusVisible = false;
 
   final ValueNotifier<String> _digitSelValue = ValueNotifier('');
 
-  _focusControlEvent(BuildContext context, KeyEvent e) async {
+  bool _hasPlayback(TvPage page) =>
+      !page.isStarting &&
+      page.toastString != 'UNKNOWN' &&
+      (page.channelListModel?.playList?.isNotEmpty ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_hasPlayback(widget)) _showPlaybackStatus();
+  }
+
+  @override
+  void didUpdateWidget(covariant TvPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.channelListModel != widget.channelListModel) {
+      _channelCursors.clear();
+    }
+    if (oldWidget.channelDrawerIdleSeconds != widget.channelDrawerIdleSeconds) {
+      _restartDrawerIdleTimer();
+    }
+    if (oldWidget.playbackRequest != widget.playbackRequest ||
+        oldWidget.catchupProgramme != widget.catchupProgramme ||
+        oldWidget.controller != widget.controller ||
+        oldWidget.sonyPlayback != widget.sonyPlayback) {
+      _resetScrub();
+    }
+    if (oldWidget.channelSerialNum != widget.channelSerialNum) {
+      final group = widget.channelListModel?.playGroupIndex;
+      final channel = widget.channelListModel?.playChannelIndex;
+      if (group != null && channel != null) _channelCursors[group] = channel;
+    }
+    if (!_hasPlayback(widget)) {
+      _playbackStatusTimer?.cancel();
+      _isPlaybackStatusVisible = false;
+    } else if (!_hasPlayback(oldWidget) ||
+        oldWidget.catchupProgramme != widget.catchupProgramme ||
+        (widget.catchupProgramme != null &&
+            oldWidget.playbackRequest != widget.playbackRequest) ||
+        oldWidget.catchupCompleted != widget.catchupCompleted) {
+      _showPlaybackStatus();
+    }
+  }
+
+  void _showPlaybackStatus() {
+    _playbackStatusTimer?.cancel();
+    _isPlaybackStatusVisible = true;
+    _playbackStatusTimer = Timer(_playbackStatusDuration, () {
+      setState(() => _isPlaybackStatusVisible = false);
+    });
+  }
+
+  void _restartDrawerIdleTimer() {
+    _drawerIdleTimer?.cancel();
+    if (!_drawerIsOpen) return;
+    _drawerIdleTimer = Timer(
+      Duration(seconds: widget.channelDrawerIdleSeconds),
+      () {
+        _scaffoldKey.currentState?.closeDrawer();
+      },
+    );
+  }
+
+  ValueNotifier<VideoPlayerValue>? get _playback =>
+      widget.sonyPlayback ?? widget.controller;
+
+  Future<void>? _pausePlayback() =>
+      widget.sonyPlayback?.pause() ?? widget.controller?.pause();
+
+  Future<void>? _resumePlayback() =>
+      widget.sonyPlayback?.play() ?? widget.controller?.play();
+
+  bool get _canSeek {
+    final value = _playback?.value;
+    return widget.catchupProgramme != null &&
+        value != null &&
+        value.isInitialized &&
+        !value.hasError &&
+        value.duration > Duration.zero &&
+        (widget.sonyPlayback?.isSeekable ?? true);
+  }
+
+  void _handleScrubKey(KeyEvent event) {
+    final key = event.logicalKey;
+    final direction = key == LogicalKeyboardKey.arrowLeft ? -1 : 1;
+    if (event is KeyDownEvent && !event.synthesized) {
+      if (_digitSelValue.value.isNotEmpty) return;
+      if (!_canSeek) {
+        setState(_showPlaybackStatus);
+        return;
+      }
+      _scrubGeneration++;
+      _seekTimer?.cancel();
+      _holdTimer?.cancel();
+      _heldArrow = key;
+      _isHoldingArrow = false;
+      _tapCount = _tapDirection == direction ? _tapCount + 1 : 1;
+      _tapDirection = direction;
+      _moveScrub(direction * _seekStepSeconds);
+      _holdTimer = Timer(_holdDelay, () {
+        _isHoldingArrow = true;
+        _tapCount = 0;
+        _moveScrub(direction * _seekStepSeconds);
+        _holdTimer = Timer.periodic(
+          _holdInterval,
+          (_) => _moveScrub(direction * _seekStepSeconds),
+        );
+      });
+    } else if (event is KeyUpEvent && _heldArrow == key) {
+      _heldArrow = null;
+      _holdTimer?.cancel();
+      if (_isHoldingArrow) {
+        unawaited(_commitScrub());
+      } else {
+        _seekTimer = Timer(_tapWindow, () => unawaited(_commitScrub()));
+      }
+    }
+  }
+
+  void _moveScrub(int seconds) {
+    if (!_canSeek) return;
+    final value = _playback!.value;
+    final target =
+        (_scrubPosition ?? value.position) + Duration(seconds: seconds);
+    setState(() {
+      _scrubPosition = Duration(
+        milliseconds: target.inMilliseconds.clamp(
+          0,
+          value.duration.inMilliseconds,
+        ),
+      );
+      _showPlaybackStatus();
+    });
+  }
+
+  Future<void> _commitScrub() async {
+    if (_tapCount == 2) {
+      // Wait for the tap window to end so a third press keeps the small steps.
+      _moveScrub(_tapDirection * (_doubleTapSeconds - 2 * _seekStepSeconds));
+    }
+    _tapCount = 0;
+    _tapDirection = 0;
+    final target = _scrubPosition;
+    if (target == null) return;
+    final generation = ++_scrubGeneration;
+    try {
+      if (!_canSeek) return;
+      final sony = widget.sonyPlayback;
+      if (sony != null) {
+        await sony.seekTo(target);
+      } else {
+        await widget.controller!.seekTo(target);
+      }
+    } catch (error) {
+      LogUtil.v('回看跳转失败：${error.runtimeType}');
+    } finally {
+      if (mounted && generation == _scrubGeneration) {
+        setState(() => _scrubPosition = null);
+      }
+    }
+  }
+
+  void _resetScrub() {
+    _scrubGeneration++;
+    _seekTimer?.cancel();
+    _holdTimer?.cancel();
+    _heldArrow = null;
+    _tapCount = 0;
+    _tapDirection = 0;
+    _isHoldingArrow = false;
+    _scrubPosition = null;
+  }
+
+  void _returnToLive() {
+    setState(_resetScrub);
+    widget.onReturnToLive?.call();
+  }
+
+  Future<void> _openSettings(BuildContext context) async {
+    setState(_resetScrub);
+    _pausePlayback();
+    await M3uUtil.openAddSource(context);
+    if (!mounted) return;
+    final sourceChanged = await M3uUtil.isChangeChannelLink();
+    if (!mounted) return;
+    if (sourceChanged || widget.toastString == 'UNKNOWN') {
+      widget.onChangeSubSource?.call();
+    } else {
+      _resumePlayback();
+    }
+  }
+
+  Future<void> _focusControlEvent(BuildContext context, KeyEvent e) async {
     if (!_debounce) return;
     _debounce = false;
     _timer = Timer(const Duration(milliseconds: 500), () {
@@ -67,74 +295,37 @@ class _TvPageState extends State<TvPage> {
       _timer?.cancel();
       _timer = null;
     });
+    final direction = _channelDirections[e.logicalKey];
+    if (direction != null) {
+      final channels = M3uUtil.serialNumMap;
+      if (_drawerIsOpen ||
+          _digitSelValue.value.isNotEmpty ||
+          channels.length < 2) {
+        return;
+      }
+      final serial =
+          (widget.channelSerialNum - 1 + direction) % channels.length + 1;
+      final channel = channels[serial.toString()];
+      if (channel != null) _selectChannel(channel);
+      return;
+    }
     switch (e.logicalKey) {
-      case LogicalKeyboardKey.arrowRight:
-        if (_digitSelValue.value.isNotEmpty) return;
-        LogUtil.v('按了右键');
-        await widget.changeChannelSources?.call(_videoNode);
-        break;
-      case LogicalKeyboardKey.arrowLeft:
-        if (_digitSelValue.value.isNotEmpty) return;
-        LogUtil.v('按了左键');
-        widget.controller?.pause();
-        await M3uUtil.openAddSource(context);
-        final m3uData = SpUtil.getString('m3u_cache', defValue: '')!;
-        if (m3uData == '') {
-          widget.onChangeSubSource?.call();
-        } else {
-          widget.controller?.play();
-        }
-        break;
-      case LogicalKeyboardKey.arrowUp:
-        LogUtil.v('按了上键');
-        if (_digitSelValue.value.isNotEmpty) return;
-        final lastIndex = widget.channelSerialNum - 1;
-        final channel = M3uUtil.serialNumMap[lastIndex.toString()];
-        if (channel != null) {
-          _digitSelValue.value = '【${channel.serialNum}】${channel.title}';
-          widget.channelListModel!.playChannelIndex = channel.channelIndex;
-          widget.channelListModel!.playGroupIndex = channel.groupIndex;
-          widget.onTapChannel?.call(channel);
-        } else {
-          _digitSelValue.value = '已是最新频道';
-        }
-        _cancelTimer = Timer(const Duration(milliseconds: 2000), () {
-          _cancelTimer?.cancel();
-          _cancelTimer = null;
-          _digitSelValue.value = '';
-        });
-        break;
-      case LogicalKeyboardKey.arrowDown:
-        LogUtil.v('按了下键');
-        if (_digitSelValue.value.isNotEmpty) return;
-        final lastIndex = widget.channelSerialNum + 1;
-        final channel = M3uUtil.serialNumMap[lastIndex.toString()];
-        if (channel != null) {
-          _digitSelValue.value = '【${channel.serialNum}】${channel.title}';
-          widget.channelListModel!.playChannelIndex = channel.channelIndex;
-          widget.channelListModel!.playGroupIndex = channel.groupIndex;
-          widget.onTapChannel?.call(channel);
-        } else {
-          _digitSelValue.value = '已是最后一个频道';
-        }
-        _cancelTimer = Timer(const Duration(milliseconds: 2000), () {
-          _cancelTimer?.cancel();
-          _cancelTimer = null;
-          _digitSelValue.value = '';
-        });
-        break;
       case LogicalKeyboardKey.select:
+      case LogicalKeyboardKey.enter:
+      case LogicalKeyboardKey.numpadEnter:
         if (_digitSelValue.value.isNotEmpty) return;
         if (widget.toastString == 'UNKNOWN') {
           widget.onChangeSubSource?.call();
           return;
         }
-        LogUtil.v('按了确认键:::isPlaying:${widget.isPlaying}:::video:value:${widget.controller?.value}');
-        if (widget.controller != null &&
-            widget.controller!.value.isInitialized == true &&
-            widget.controller!.value.isPlaying == false &&
-            widget.controller!.value.isBuffering == false) {
-          widget.controller?.play();
+        final value = _playback?.value;
+        LogUtil.v('按了确认键:::isPlaying:${widget.isPlaying}:::video:value:$value');
+        if (!widget.catchupCompleted &&
+            value != null &&
+            value.isInitialized &&
+            !value.isPlaying &&
+            !value.isBuffering) {
+          _resumePlayback();
           return;
         }
         LogUtil.v('确认键:::打开频道列表');
@@ -145,13 +336,6 @@ class _TvPageState extends State<TvPage> {
         break;
       case LogicalKeyboardKey.goBack:
         LogUtil.v('按了返回键');
-        break;
-      case LogicalKeyboardKey.contextMenu:
-        if (_digitSelValue.value.isNotEmpty) return;
-        LogUtil.v('按了菜单键');
-        if (!Scaffold.of(context).isDrawerOpen) {
-          Scaffold.of(context).openDrawer();
-        }
         break;
       case LogicalKeyboardKey.audioVolumeUp:
         LogUtil.v('按了音量加键');
@@ -165,49 +349,80 @@ class _TvPageState extends State<TvPage> {
     }
   }
 
-  _focusEventHandle(BuildContext context, KeyEvent e) {
-    final isUpKey = e is KeyUpEvent;
-    if (!isUpKey) return;
+  KeyEventResult _focusEventHandle(BuildContext context, KeyEvent e) {
+    final key = e.logicalKey;
+    if (key == LogicalKeyboardKey.contextMenu) {
+      if (e is KeyUpEvent && !e.synthesized && _digitSelValue.value.isEmpty) {
+        unawaited(_openSettings(context));
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight) {
+      if (widget.catchupProgramme != null) _handleScrubKey(e);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape &&
+        widget.catchupProgramme != null &&
+        widget.onReturnToLive != null) {
+      if (e is KeyUpEvent) _returnToLive();
+      return KeyEventResult.handled;
+    }
+    final changesChannel = _channelDirections.containsKey(e.logicalKey);
+    if (changesChannel ? e is! KeyDownEvent : e is! KeyUpEvent) {
+      return KeyEventResult.ignored;
+    }
     LogUtil.v('e.logicalKey.keyLabel:::::${e.logicalKey.keyLabel}');
-    if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].contains(e.logicalKey.keyLabel)) {
-      _handleDigitInput(context, e.logicalKey.keyLabel);
+    if ([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+    ].contains(e.logicalKey.keyLabel)) {
+      _handleDigitInput(e.logicalKey.keyLabel);
     } else {
       _focusControlEvent(context, e);
     }
+    return KeyEventResult.ignored;
   }
 
-  _handleDigitInput(BuildContext context, String digitNum) {
-    if (widget.channelListModel == null || _cancelTimer != null) return;
+  void _selectChannel(Channel channel) {
+    setState(_resetScrub);
+    widget.channelListModel?.playChannelIndex = channel.channelIndex;
+    widget.channelListModel?.playGroupIndex = channel.groupIndex;
+    widget.onTapChannel?.call(channel);
+  }
+
+  void _handleDigitInput(String digitNum) {
+    if (widget.channelListModel == null) return;
     if (digitNum == '0' && _digitSelValue.value.isEmpty) return;
     _digitTimer?.cancel();
-    _digitTimer = null;
     _digitSelValue.value += digitNum;
     _digitTimer = Timer(const Duration(milliseconds: 2000), () {
-      _digitTimer?.cancel();
       _digitTimer = null;
       final channel = M3uUtil.serialNumMap[_digitSelValue.value];
+      _digitSelValue.value = '';
       if (channel == null) {
-        _digitSelValue.value = '无节目数据，请重新选台';
+        EasyLoading.showToast('无节目数据，请重新选台');
       } else {
-        _digitSelValue.value = '开始播放：${channel.title}';
-        widget.channelListModel!.playChannelIndex = channel.channelIndex;
-        widget.channelListModel!.playGroupIndex = channel.groupIndex;
-        widget.onTapChannel?.call(channel);
+        _selectChannel(channel);
       }
-      _cancelTimer = Timer(const Duration(milliseconds: 2000), () {
-        _cancelTimer?.cancel();
-        _cancelTimer = null;
-        _digitSelValue.value = '';
-      });
     });
   }
 
   @override
   void dispose() {
+    _resetScrub();
+    _drawerIdleTimer?.cancel();
+    _playbackStatusTimer?.cancel();
     _timer?.cancel();
     _timer = null;
-    _cancelTimer?.cancel();
-    _cancelTimer = null;
     _digitTimer?.cancel();
     _digitTimer = null;
     _videoNode.dispose();
@@ -217,54 +432,84 @@ class _TvPageState extends State<TvPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final catchup = widget.catchupProgramme;
+    final hasPlayback = _hasPlayback(widget);
+    final returnToLive = widget.onReturnToLive;
+    final page = Scaffold(
+      key: _scaffoldKey,
       backgroundColor: Colors.black,
-      drawer: TVChannelDrawerPage(channelListModel: widget.channelListModel, onTapChannel: widget.onTapChannel),
+      drawer: TVChannelDrawerPage(
+        channelListModel: widget.channelListModel,
+        channelCursors: _channelCursors,
+        onTapChannel: widget.onTapChannel,
+        onPlayCatchup: widget.onPlayCatchup,
+        catchupProgramme: catchup,
+        playerController: _playback,
+        isPlaying: widget.isPlaying,
+        onInteraction: _restartDrawerIdleTimer,
+      ),
       drawerEdgeDragWidth: MediaQuery.of(context).size.width * 0.3,
       drawerScrimColor: Colors.transparent,
       onDrawerChanged: (bool isOpen) {
         setState(() {
           _drawerIsOpen = isOpen;
         });
+        _restartDrawerIdleTimer();
+        if (!isOpen) _videoNode.requestFocus();
       },
       body: Builder(
         builder: (context) {
-          return KeyboardListener(
+          return Focus(
             focusNode: _videoNode,
             autofocus: true,
-            onKeyEvent: (KeyEvent e) => _focusEventHandle(context, e),
+            onFocusChange: (focused) {
+              if (!focused && _scrubPosition != null) setState(_resetScrub);
+            },
+            onKeyEvent: (_, event) => _focusEventHandle(context, event),
             child: widget.toastString == 'UNKNOWN'
                 ? EmptyPage(onRefresh: () => widget.onChangeSubSource?.call())
                 : Container(
                     alignment: Alignment.center,
                     color: Colors.black,
                     child: Stack(
+                      fit: StackFit.expand,
                       alignment: Alignment.center,
                       children: [
-                        widget.controller?.value.isInitialized == true
-                            ? AspectRatio(
-                                aspectRatio: widget.aspectRatio,
-                                child: SizedBox(width: double.infinity, child: VideoPlayer(widget.controller!)),
-                              )
-                            : VideoHoldBg(toastString: _drawerIsOpen ? '' : widget.toastString),
-                        if (_drawerIsOpen) const DatePositionWidget(),
-                        if (widget.isBuffering && !_drawerIsOpen) const SpinKitSpinningLines(color: Colors.white),
+                        _buildVideoSurface(),
                         ValueListenableBuilder(
                           valueListenable: _digitSelValue,
-                          builder: (BuildContext context, String value, Widget? child) {
-                            if (value.isNotEmpty) {
-                              return Positioned(
-                                top: 30,
-                                right: 30,
-                                child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(10)),
-                                  child: Text(value, style: TextStyle(color: Colors.white, fontSize: 50)),
-                                ),
-                              );
-                            }
-                            return SizedBox.shrink();
-                          },
+                          builder:
+                              (
+                                BuildContext context,
+                                String value,
+                                Widget? child,
+                              ) {
+                                if (value.isNotEmpty) {
+                                  return Positioned(
+                                    top: MediaQuery.paddingOf(context).top + 72,
+                                    right:
+                                        MediaQuery.paddingOf(context).right +
+                                        24,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        value,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 24,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return SizedBox.shrink();
+                              },
                         ),
                       ],
                     ),
@@ -273,5 +518,245 @@ class _TvPageState extends State<TvPage> {
         },
       ),
     );
+    if (!hasPlayback) return page;
+
+    final safeArea = MediaQuery.paddingOf(context);
+    final showStatus = _drawerIsOpen || _isPlaybackStatusVisible;
+    final playback = _playback;
+    return PopScope(
+      canPop: catchup == null || returnToLive == null || _drawerIsOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop &&
+            !_drawerIsOpen &&
+            catchup != null &&
+            returnToLive != null) {
+          _returnToLive();
+        }
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          page,
+          Positioned(
+            top: safeArea.top + 20,
+            right: safeArea.right + 24,
+            child: _playbackOverlay(showStatus ? _buildPlaybackStatus() : null),
+          ),
+          if (catchup != null && playback != null)
+            Positioned(
+              left: safeArea.left + 38,
+              right: safeArea.right + 38,
+              bottom: safeArea.bottom + 12,
+              child: _playbackOverlay(
+                showStatus && !_drawerIsOpen
+                    ? _buildCatchupProgress(playback, catchup.title)
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    );
   }
+
+  Widget _playbackOverlay(Widget? content) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        excluding: content == null,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: content == null
+              ? const SizedBox.shrink()
+              : Material(type: MaterialType.transparency, child: content),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCatchupProgress(
+    ValueNotifier<VideoPlayerValue> playback,
+    String? title,
+  ) {
+    const textStyle = TextStyle(
+      color: Colors.white,
+      shadows: [
+        Shadow(color: Colors.black87, blurRadius: 4, offset: Offset(0, 1)),
+      ],
+    );
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: playback,
+      builder: (context, value, _) {
+        if (!value.isInitialized || value.duration.inMilliseconds <= 0) {
+          return const SizedBox.shrink();
+        }
+        final position = _scrubPosition ?? value.position;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null && title.isNotEmpty) ...[
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textStyle.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            LinearProgressIndicator(
+              value: (position.inMilliseconds / value.duration.inMilliseconds)
+                  .clamp(0.0, 1.0),
+              minHeight: 5,
+              borderRadius: BorderRadius.circular(3),
+              color: Colors.white,
+              backgroundColor: Colors.white24,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(_formatPosition(position), style: textStyle),
+                Text(_formatPosition(value.duration), style: textStyle),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _formatPosition(Duration position) {
+    final minutes = position.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = position.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return position.inHours == 0
+        ? '$minutes:$seconds'
+        : '${position.inHours}:$minutes:$seconds';
+  }
+
+  Widget _buildVideoSurface() {
+    final sony = widget.sonyPlayback;
+    if (sony != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio: widget.aspectRatio,
+              child: const SonyTvSurface(),
+            ),
+          ),
+          ValueListenableBuilder<VideoPlayerValue>(
+            valueListenable: sony,
+            child: _buildVideoPlaceholder(),
+            builder: (context, value, child) => value.isInitialized
+                ? const SizedBox.shrink()
+                : ColoredBox(color: Colors.black, child: child),
+          ),
+        ],
+      );
+    }
+    final controller = widget.controller;
+    if (controller != null && controller.value.isInitialized) {
+      return _buildVideoFrame(controller, widget.aspectRatio);
+    }
+    return _buildVideoPlaceholder();
+  }
+
+  Widget _buildVideoPlaceholder() {
+    if (_drawerIsOpen) return const SizedBox.shrink();
+    if (widget.isStarting) {
+      return Center(
+        child: Semantics(
+          label: '「电视」正在启动',
+          child: const CustomPaint(
+            painter: _StartupTvPainter(),
+            size: Size.square(80),
+          ),
+        ),
+      );
+    }
+    final message = widget.toastString;
+    if (message == null || message.isEmpty) return const SizedBox.shrink();
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Color(0xFFCBD5E1)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVideoFrame(VideoPlayerController controller, double ratio) {
+    return Center(
+      child: AspectRatio(aspectRatio: ratio, child: VideoPlayer(controller)),
+    );
+  }
+
+  Widget _buildPlaybackStatus() {
+    final isCatchup = widget.catchupProgramme != null;
+    return DecoratedBox(
+      key: const ValueKey('tv-playback-status'),
+      decoration: BoxDecoration(
+        color: const Color(0xB319222D),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x24FFFFFF)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 34),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isCatchup ? Colors.orange : const Color(0xFF4DDBB2),
+                ),
+                child: const SizedBox.square(dimension: 8),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isCatchup ? '回看' : '直播',
+                style: const TextStyle(
+                  color: Color(0xFFF1F5F9),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StartupTvPainter extends CustomPainter {
+  const _StartupTvPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Match the native launch mark at drawable/easyiptv_startup_mark.xml.
+    final outline = Paint()
+      ..color = const Color(0xFFEEF3F8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawRRect(RRect.fromLTRBXY(14, 23, 66, 53, 5.5, 5.5), outline);
+    canvas.drawLine(const Offset(40, 53), const Offset(40, 59.5), outline);
+    canvas.drawLine(
+      const Offset(34.5, 59.5),
+      const Offset(45.5, 59.5),
+      outline,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StartupTvPainter oldDelegate) => false;
 }

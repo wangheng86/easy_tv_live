@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:easy_tv_live/generated/l10n.dart';
 import 'package:easy_tv_live/tv/html_string.dart';
+import 'package:easy_tv_live/tv/tv_panel_style.dart';
 import 'package:easy_tv_live/util/env_util.dart';
 import 'package:easy_tv_live/util/remote_util.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +35,7 @@ class _SettingRemoteState extends State<SettingRemote> {
     if (!EnvUtil.isTV()) return;
     _ip = await RemoteUtil.getCurrentIP();
     if (_ip == null || _ip == '') {
-      EasyLoading.showToast('无法获取本机IP');
+      EasyLoading.showToast('无法获取本机网络地址');
       return;
     }
     _server = await HttpServer.bind(_ip, _port);
@@ -117,12 +118,15 @@ class _SettingRemoteState extends State<SettingRemote> {
 
   @override
   Widget build(BuildContext context) {
-    final showQR = EnvUtil.isTV() && _address != null;
+    final isTV = EnvUtil.isTV();
+    final showQR = isTV && _address != null;
     final querySize = MediaQuery.of(context).size;
     final isHorizontal = querySize.width > querySize.height;
     return Scaffold(
-      appBar: isHorizontal ? null : AppBar(title: const Text('远程配置'), centerTitle: false),
-      backgroundColor: isHorizontal ? const Color(0xFF1E2022) : null,
+      appBar: isHorizontal && !isTV
+          ? null
+          : AppBar(title: const Text('远程配置'), centerTitle: false, automaticallyImplyLeading: !isTV),
+      backgroundColor: isHorizontal && !isTV ? const Color(0xFF1E2022) : null,
       body: SingleChildScrollView(
         child: Consumer<ThemeProvider>(
           builder: (BuildContext context, ThemeProvider themeProvider, Widget? child) {
@@ -132,13 +136,14 @@ class _SettingRemoteState extends State<SettingRemote> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 30),
-                    child: Text(
-                      themeProvider.isOpenRemoteControl ? '远程配置已生效，远程配置修改后将会覆盖应用内设置，请知悉' : '',
-                      style: TextStyle(fontSize: 18, color: Colors.red),
+                  if (themeProvider.isOpenRemoteControl)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: Text(
+                        '远程配置已生效，远程配置修改后将会覆盖应用内设置，请知悉',
+                        style: isTV ? TvPanelStyle.settingsBody : const TextStyle(fontSize: 18, color: Colors.red),
+                      ),
                     ),
-                  ),
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +154,7 @@ class _SettingRemoteState extends State<SettingRemote> {
                           controller: _controller,
                           canRequestFocus: !EnvUtil.isTV(),
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 16),
+                          style: isTV ? TvPanelStyle.settingsItem : const TextStyle(fontSize: 16),
                           textAlign: TextAlign.justify,
                           decoration: const InputDecoration(hintText: '请输入远程配置地址', labelText: '远程配置地址'),
                           onChanged: (val) {
@@ -171,7 +176,7 @@ class _SettingRemoteState extends State<SettingRemote> {
                                   themeProvider.setRemoteControlLink(url);
                                   _applyRemoteSetting();
                                 } else {
-                                  EasyLoading.showToast('请输入可访问的http链接');
+                                  EasyLoading.showToast('请输入可访问的网页链接');
                                 }
                               } else {
                                 EasyLoading.showToast('请输入远程配置地址');
@@ -197,7 +202,7 @@ class _SettingRemoteState extends State<SettingRemote> {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('手机扫描下方二维码进行推送远程配置地址', style: TextStyle(fontSize: 16)),
+                        Text('手机扫描下方二维码进行推送远程配置地址', style: isTV ? TvPanelStyle.settingsBody : const TextStyle(fontSize: 16)),
                         Gap(10),
                         Container(
                           decoration: const BoxDecoration(color: Colors.white),

@@ -20,11 +20,14 @@ import 'generated/l10n.dart';
 import 'mobile_video_widget.dart';
 import 'table_video_widget.dart';
 import 'tv/tv_page.dart';
+import 'tv/sony_tv_playback.dart';
 import 'util/check_version_util.dart';
 import 'util/env_util.dart';
 import 'util/epg_util.dart';
+import 'util/iptv_catchup.dart';
 import 'util/log_util.dart';
 import 'util/m3u_util.dart';
+import 'util/tv_performance.dart';
 import 'widget/empty_page.dart';
 
 class LiveHomePage extends StatefulWidget {
@@ -44,6 +47,12 @@ class _LiveHomePageState extends State<LiveHomePage> {
   int _sourceIndex = 0;
 
   VideoPlayerController? _playerController;
+  SonyTvPlayback? _sonyPlayback;
+  Timer? _nativeFrameTimeout;
+  AppLifecycleListener? _nativeLifecycle;
+  Future<void> _pendingPlayerRelease = Future<void>.value();
+  Timer? _versionCheckTimer;
+  bool _isStarting = true;
 
   bool isBuffering = false;
 
@@ -54,128 +63,247 @@ class _LiveHomePageState extends State<LiveHomePage> {
 
   int _channelSerialNum = 1;
 
-  _playVideo(String entMsg) async {
-    if (_currentChannel == null) return;
-    _channelSerialNum = _currentChannel!.serialNum ?? 1;
-    int timeoutNum = 15;
-    if (mounted) {
-      context.read<ThemeProvider>().setPrePlaySerialNum(_channelSerialNum);
-      timeoutNum = context.read<ThemeProvider>().timeoutSwitchLine;
-    }
-    toastString = S.current.lineToast(_sourceIndex + 1, _currentChannel!.title ?? '');
-    setState(() {});
-    final url = _currentChannel!.urls![_sourceIndex > _currentChannel!.urls!.length - 1 ? 0 : _sourceIndex].toString();
-    LogUtil.v('PlayVideo:【$entMsg】正在播放:$_sourceIndex::${_currentChannel!.toJson()}');
+  int _playRequest = 0;
+  int _playlistRequest = 0;
+  Stopwatch? _pendingFirstFrame;
+  ({EpgData programme, Uri uri})? _catchup;
+  bool _catchupCompleted = false;
+
+  bool _isCurrentPlayback(int request) => mounted && _playRequest == request;
+
+  Future<void> _playVideo(String reason) async {
+    final channel = _currentChannel;
+    final sources = channel?.urls;
+    if (!mounted || channel == null || sources == null || sources.isEmpty) return;
+
+    final request = ++_playRequest;
+    _nativeFrameTimeout?.cancel();
+    final elapsed = EnvUtil.isTV() ? (Stopwatch()..start()) : null;
+    _pendingFirstFrame = elapsed;
+    final preferences = context.read<ThemeProvider>();
+    _channelSerialNum = channel.serialNum ?? 1;
+    preferences.setPrePlaySerialNum(_channelSerialNum);
+    final catchup = _catchup;
+    final source = sources[_sourceIndex < sources.length ? _sourceIndex : 0];
+    final previousController = _playerController;
+    previousController?.removeListener(_videoListener);
+    setState(() {
+      _playerController = null;
+      isPlaying = false;
+      isBuffering = false;
+      _catchupCompleted = false;
+      toastString = catchup != null
+          ? '正在加载回看'
+          : EnvUtil.isTV()
+              ? ''
+              : S.current.lineToast(_sourceIndex + 1, channel.title ?? '');
+    });
+
     try {
-      if (_playerController != null) {
-        _playerController?.removeListener(_videoListener);
-        await _playerController?.pause();
-        if (_playerController!.value.isInitialized) {
-          await _playerController?.dispose();
-        }
-        _playerController = null;
-        setState(() {});
+      final uri = catchup?.uri ?? Uri.parse(source);
+      final ua = _channelListModel?.uaHint;
+      final sony = _sonyPlayback;
+      if (sony != null) {
+        _startNativeFrameTimeout();
+        await sony.tune(request, uri, userAgent: ua, catchup: catchup != null);
+        return;
       }
-      await Future.delayed(Duration.zero);
-      LogUtil.v('检测User-Agent::::::${_channelListModel?.uaHint}');
-      final httpHeader = <String, String>{};
-      if (_channelListModel != null && _channelListModel!.uaHint != null && _channelListModel!.uaHint!.isNotEmpty) {
-        httpHeader['User-Agent'] = _channelListModel!.uaHint!;
+
+      await _releasePlayer(previousController);
+      if (!_isCurrentPlayback(request)) return;
+      if (catchup == null) {
+        LogUtil.v('直播：${channel.title}（$reason）');
+      } else {
+        LogUtil.v('回看：${channel.title} · ${catchup.programme.title}（${catchup.programme.startAt}）');
       }
-      _playerController = VideoPlayerController.networkUrl(
-        Uri.parse(url),
+      final controller = VideoPlayerController.networkUrl(
+        uri,
         videoPlayerOptions: VideoPlayerOptions(
           allowBackgroundPlayback: false,
           mixWithOthers: false,
           webOptions: const VideoPlayerWebOptions(controls: VideoPlayerWebOptionsControls.enabled()),
         ),
-        httpHeaders: httpHeader,
-      )..setVolume(1.0);
-      await _playerController!.initialize().timeout(
-        Duration(seconds: timeoutNum),
-        onTimeout: () {
-          LogUtil.v('视频初始化超时');
-          throw TimeoutException('Video initialization timeout', Duration(seconds: timeoutNum));
-        },
+        httpHeaders: {if (ua != null && ua.isNotEmpty) 'User-Agent': ua},
       );
-      _playerController!.addListener(_videoListener);
-      _playerController!.play();
+      _playerController = controller;
+      await controller.initialize().timeout(Duration(seconds: preferences.timeoutSwitchLine));
+      if (!_isCurrentPlayback(request)) return;
+      controller.addListener(_videoListener);
+      await controller.play();
+      if (!_isCurrentPlayback(request)) return;
       setState(() {
+        _isStarting = false;
         toastString = S.current.loading;
-        aspectRatio = _playerController?.value.aspectRatio ?? 16/9;
+        if (!controller.value.size.isEmpty) aspectRatio = controller.value.aspectRatio;
       });
-    } catch (e) {
-      LogUtil.v('播放出错:::::$e');
-      _sourceIndex += 1;
-      if (_sourceIndex > _currentChannel!.urls!.length - 1) {
-        _sourceIndex = _currentChannel!.urls!.length - 1;
-        setState(() {
-          toastString = S.current.playError(_currentChannel!.title ?? '');
-        });
-      } else {
-        setState(() {
-          toastString = S.current.switchLine(_sourceIndex + 1);
-        });
-        await Future.delayed(const Duration(seconds: 2));
-        _playVideo('错误拦截后再次进入，并触发切换线路');
-      }
+    } catch (error) {
+      if (!_isCurrentPlayback(request)) return;
+      LogUtil.v('播放失败：${channel.title}（${error.runtimeType}）');
+      await _handlePlaybackError(request, sources.length);
     }
   }
 
-  _videoListener() async {
-    if (_playerController == null) return;
-    // LogUtil.v('播放状态:::::${_playerController!.value.toString()}');
-    if (_playerController!.value.hasError && !_playerController!.value.isCompleted) {
-      _sourceIndex += 1;
-      if (_sourceIndex > _currentChannel!.urls!.length - 1) {
-        if (_playerController!.value.errorDescription != null) {
-          setState(() {
-            toastString = S.current.playError(_currentChannel!.title ?? '');
-          });
-        } else {
-          _sourceIndex = 0;
-          setState(() {
-            toastString = S.current.playReconnect;
-          });
-          await Future.delayed(const Duration(seconds: 2));
-          _playVideo('videoListener事件监听进入:触发播放重连:::');
-        }
+  Future<void> _handlePlaybackError(int request, int sourceCount, {bool reconnect = false}) async {
+    if (!_isCurrentPlayback(request)) return;
+    final retryRequest = ++_playRequest;
+    _pendingFirstFrame = null;
+    _nativeFrameTimeout?.cancel();
+    final failedController = _playerController;
+    failedController?.removeListener(_videoListener);
+    final isCatchup = _catchup != null;
+    final hasNextLine = _sourceIndex + 1 < sourceCount;
+    final retry = !isCatchup && (hasNextLine || reconnect);
+    setState(() {
+      _playerController = null;
+      if (!retry) _isStarting = false;
+      isPlaying = false;
+      isBuffering = false;
+      if (isCatchup) {
+        toastString = '回看暂不可播放，可返回直播';
+      } else if (hasNextLine) {
+        _sourceIndex++;
+        toastString = S.current.switchLine(_sourceIndex + 1);
+      } else if (reconnect) {
+        _sourceIndex = 0;
+        toastString = S.current.playReconnect;
       } else {
-        setState(() {
-          toastString = '${S.current.switchLine(_sourceIndex + 1)}...';
-        });
-        await Future.delayed(const Duration(seconds: 2));
-        _playVideo('videoListener事件监听进入:触发切换线路:::');
+        toastString = S.current.playError(_currentChannel?.title ?? '');
       }
+    });
+    final sony = _sonyPlayback;
+    if (sony != null) {
+      await sony.stop();
+    } else {
+      await _releasePlayer(failedController);
+    }
+    if (retry) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (_isCurrentPlayback(retryRequest)) unawaited(_playVideo('播放重试'));
+    }
+  }
+
+  Future<void> _releasePlayer(VideoPlayerController? controller) {
+    if (controller == null) return _pendingPlayerRelease;
+    // Every selection waits for any earlier player to release its decoder.
+    return _pendingPlayerRelease = _pendingPlayerRelease.then((_) async {
+      try {
+        await controller.dispose();
+      } catch (error) {
+        LogUtil.v('释放播放器失败：${error.runtimeType}');
+      }
+    });
+  }
+
+  void _reportFirstFrame(Stopwatch elapsed, {SonyTvFirstFrame? frame}) {
+    if (!identical(_pendingFirstFrame, elapsed)) return;
+    _pendingFirstFrame = null;
+    TvPerformance.playbackReady(elapsed, channel: _channelSerialNum, frame: frame);
+  }
+
+  void _onNativeFirstFrame(SonyTvFirstFrame frame) {
+    final elapsed = _pendingFirstFrame;
+    if (!mounted || elapsed == null) return;
+    _nativeFrameTimeout?.cancel();
+    _reportFirstFrame(elapsed, frame: frame);
+    if (_isStarting) setState(() => _isStarting = false);
+  }
+
+  void _startNativeFrameTimeout() {
+    _nativeFrameTimeout?.cancel();
+    if (_pendingFirstFrame == null ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    if (isBuffering != _playerController!.value.isBuffering) {
-      setState(() {
-        isBuffering = _playerController!.value.isBuffering;
-      });
+    final request = _playRequest;
+    final timeout = context.read<ThemeProvider>().timeoutSwitchLine;
+    _nativeFrameTimeout = Timer(Duration(seconds: timeout), () {
+      if (_isCurrentPlayback(request)) {
+        unawaited(_handlePlaybackError(request, _currentChannel?.urls?.length ?? 0));
+      }
+    });
+  }
+
+  void _videoListener() {
+    final value = _sonyPlayback?.value ?? _playerController?.value;
+    if (value == null || !mounted) return;
+    if (value.hasError && !value.isCompleted) {
+      unawaited(_handlePlaybackError(
+        _playRequest,
+        _currentChannel?.urls?.length ?? 0,
+        reconnect: value.errorDescription == null,
+      ));
+      return;
     }
 
-    if (isPlaying != _playerController!.value.isPlaying) {
+    final elapsed = _pendingFirstFrame;
+    if (elapsed != null && _sonyPlayback == null && value.position > Duration.zero) {
+      _reportFirstFrame(elapsed);
+    }
+    final completed = _catchup != null && value.isCompleted;
+    final ratio = value.size.isEmpty ? aspectRatio : value.aspectRatio;
+    if (isBuffering != value.isBuffering || isPlaying != value.isPlaying ||
+        _catchupCompleted != completed || aspectRatio != ratio) {
       setState(() {
-        isPlaying = _playerController!.value.isPlaying;
+        isBuffering = value.isBuffering;
+        isPlaying = value.isPlaying;
+        _catchupCompleted = completed;
+        aspectRatio = ratio;
       });
     }
   }
 
-  _onTapChannel(Channel? model) {
-    _currentChannel = model;
-    _sourceIndex = 0;
-    if (_channelListModel != null && model != null) {
-      _channelListModel!.playGroupIndex = model.groupIndex;
-      _channelListModel!.playChannelIndex = model.channelIndex;
+  void _selectChannel(Channel? channel, {int sourceIndex = 0}) {
+    _currentChannel = channel;
+    _sourceIndex = sourceIndex;
+    if (_channelListModel != null && channel != null) {
+      _channelListModel!.playGroupIndex = channel.groupIndex;
+      _channelListModel!.playChannelIndex = channel.channelIndex;
     }
-    LogUtil.v('切换频道:::::${_currentChannel?.toJson()}');
-    _playVideo('onTapChannel方法进入');
+  }
+
+  void _onTapChannel(Channel? channel) {
+    if (_catchup != null && identical(channel, _currentChannel)) {
+      _returnToLive();
+      return;
+    }
+    _catchup = null;
+    _selectChannel(channel);
+    unawaited(_playVideo('选台'));
+  }
+
+  bool _onPlayCatchup(Channel channel, EpgData programme) {
+    final sources = channel.urls;
+    if (sources == null || sources.isEmpty) return false;
+    final selectedLine = identical(channel, _currentChannel) ? _sourceIndex : 0;
+    final sourceIndex = selectedLine < sources.length && IptvCatchup.supports(sources[selectedLine])
+        ? selectedLine
+        : sources.indexWhere(IptvCatchup.supports);
+    if (sourceIndex < 0) return false;
+    final uri = IptvCatchup.playbackUri(sources[sourceIndex], programme, DateTime.now());
+    if (uri == null) return false;
+
+    _selectChannel(channel, sourceIndex: sourceIndex);
+    _catchup = (programme: programme, uri: uri);
+    unawaited(_playVideo('节目单'));
+    return true;
+  }
+
+  void _returnToLive() {
+    if (_catchup == null) return;
+    _catchup = null;
+    unawaited(_playVideo('返回直播'));
   }
 
   @override
   void initState() {
     super.initState();
+    if (EnvUtil.usesNativeVideoSurface) {
+      _sonyPlayback = SonyTvPlayback(onFirstFrame: _onNativeFirstFrame)..addListener(_videoListener);
+      _nativeLifecycle = AppLifecycleListener(
+        onResume: _startNativeFrameTimeout,
+        onHide: () => _nativeFrameTimeout?.cancel(),
+      );
+    }
     EasyLoading.instance
       ..loadingStyle = EasyLoadingStyle.custom
       ..indicatorColor = Colors.black
@@ -185,59 +313,116 @@ class _LiveHomePageState extends State<LiveHomePage> {
     Future.delayed(Duration.zero, _loadData);
   }
 
-  _loadData() async {
-    await RemoteUtil.getRemoteData(context);
+  Future<void> _loadData() async {
+    if (!mounted) return;
+    if (context.read<ThemeProvider>().isOpenRemoteControl) {
+      await RemoteUtil.getRemoteData(context, !EnvUtil.isTV());
+    }
+    if (!mounted) return;
     await _parseData(true);
-    if (mounted) {
-      if (context.read<ThemeProvider>().useAutoUpdate && Platform.isAndroid) {
-        final url = await CheckVersionUtil.checkVersionAndAutoUpdate();
-        if (mounted && url != null) {
-          EasyLoading.showToast('新版本开始下载，稍后为您自动安装', toastPosition: EasyLoadingToastPosition.top);
-          context.read<DownloadProvider>().downloadApk(url);
-        }
-      } else {
-        if (context.read<ThemeProvider>().useLightVersionCheck) {
-          CheckVersionUtil.checkLightVersion();
-        } else {
-          CheckVersionUtil.checkVersion(context, false, false);
-        }
+    if (!mounted) return;
+    if (EnvUtil.isTV()) {
+      _versionCheckTimer = Timer(const Duration(seconds: 15), _checkForUpdates);
+    } else {
+      unawaited(_checkForUpdates());
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (!mounted) return;
+    final preferences = context.read<ThemeProvider>();
+    if (preferences.useAutoUpdate && Platform.isAndroid) {
+      final url = await CheckVersionUtil.checkVersionAndAutoUpdate();
+      if (mounted && url != null) {
+        EasyLoading.showToast('新版本开始下载，稍后为您自动安装', toastPosition: EasyLoadingToastPosition.top);
+        context.read<DownloadProvider>().downloadApk(url);
       }
+    } else if (preferences.useLightVersionCheck) {
+      CheckVersionUtil.checkLightVersion();
+    } else {
+      CheckVersionUtil.checkVersion(context, false, false);
     }
   }
 
   @override
-  dispose() {
+  void dispose() {
+    _playRequest++;
+    _versionCheckTimer?.cancel();
+    _nativeFrameTimeout?.cancel();
+    _nativeLifecycle?.dispose();
+    final sony = _sonyPlayback;
+    if (sony != null) {
+      sony.removeListener(_videoListener);
+      unawaited(sony.stop());
+      sony.dispose();
+    }
     WakelockPlus.disable();
     _playerController?.removeListener(_videoListener);
-    _playerController?.dispose();
+    unawaited(_releasePlayer(_playerController));
     super.dispose();
   }
 
-  _parseData([bool isSkipRestSerialNum = false]) async {
-    final resMap = await M3uUtil.getDefaultM3uData();
-    _channelListModel = resMap;
+  Future<void> _parseData([bool keepLastChannel = false]) async {
+    final request = ++_playlistRequest;
+    final model = await M3uUtil.getDefaultM3uData(
+      onRefresh: (updated) {
+        if (mounted && request == _playlistRequest) _applyRefreshedPlaylist(updated);
+      },
+    );
+    if (!mounted || request != _playlistRequest) return;
+    _channelListModel = model;
     _sourceIndex = 0;
-    if (mounted && !isSkipRestSerialNum) {
-      context.read<ThemeProvider>().setPrePlaySerialNum(1);
-    }
-    if ((_channelListModel?.playList?.isNotEmpty) ?? false) {
-      if (mounted) {
-        final preNum = context.read<ThemeProvider>().prePlaySerialNum;
-        final channel = M3uUtil.serialNumMap[preNum.toString()];
-        _onTapChannel(channel ?? M3uUtil.serialNumMap['1']);
-        if (_channelListModel!.type == PlayListType.m3u) {
-          if (_channelListModel?.epgUrl != null && _channelListModel?.epgUrl != '') {
-            EpgUtil.loadEPGXML(_channelListModel!.epgUrl!);
-          }
-        }
-      }
+    if (!keepLastChannel) context.read<ThemeProvider>().setPrePlaySerialNum(1);
+    _loadProgrammeGuide(model);
+    if (model != null) {
+      final last = context.read<ThemeProvider>().prePlaySerialNum;
+      _onTapChannel(M3uUtil.serialNumMap[last.toString()] ?? M3uUtil.serialNumMap['1']);
     } else {
+      _playRequest++;
+      _pendingFirstFrame = null;
+      _nativeFrameTimeout?.cancel();
       setState(() {
         _currentChannel = null;
-        _playerController?.dispose();
+        _catchup = null;
+        _playerController?.removeListener(_videoListener);
+        unawaited(_releasePlayer(_playerController));
         _playerController = null;
+        _isStarting = false;
         toastString = 'UNKNOWN';
       });
+      unawaited(_sonyPlayback?.stop());
+    }
+  }
+
+  void _loadProgrammeGuide(PlayChannelListModel? model) {
+    final url = model?.epgUrl;
+    if (model?.type == PlayListType.m3u && url != null && url.isNotEmpty) {
+      EpgUtil.loadEPGXML(url, defer: EnvUtil.isTV());
+    } else {
+      EpgUtil.resetEPGXML();
+    }
+  }
+
+  void _applyRefreshedPlaylist(PlayChannelListModel model) {
+    final sources = _currentChannel?.urls;
+    if (sources == null || sources.isEmpty) return;
+    final playingUrl = sources[_sourceIndex < sources.length ? _sourceIndex : 0];
+    final candidates = model.playList!.expand((group) => group.channel ?? const <Channel>[]);
+    final matching = candidates.where((channel) => channel.urls?.contains(playingUrl) ?? false);
+    final replacement = matching.where((channel) => channel.title == _currentChannel?.title).firstOrNull ?? matching.firstOrNull;
+    // Keep an active stream that has disappeared from the new list until the next load.
+    if (replacement == null) return;
+
+    _loadProgrammeGuide(model);
+    M3uUtil.activatePlaylist(model);
+    setState(() {
+      _channelListModel = model;
+      _selectChannel(replacement, sourceIndex: replacement.urls!.indexOf(playingUrl));
+      _channelSerialNum = replacement.serialNum!;
+    });
+    final preferences = context.read<ThemeProvider>();
+    if (preferences.prePlaySerialNum != _channelSerialNum) {
+      preferences.setPrePlaySerialNum(_channelSerialNum);
     }
   }
 
@@ -248,13 +433,19 @@ class _LiveHomePageState extends State<LiveHomePage> {
         channelSerialNum: _channelSerialNum,
         channelListModel: _channelListModel,
         onTapChannel: _onTapChannel,
+        onPlayCatchup: _onPlayCatchup,
+        onReturnToLive: _returnToLive,
+        catchupProgramme: _catchup?.programme,
+        catchupCompleted: _catchupCompleted,
+        playbackRequest: _playRequest,
+        channelDrawerIdleSeconds: context.select<ThemeProvider, int>((theme) => theme.channelDrawerIdleSeconds),
         toastString: toastString,
         controller: _playerController,
-        isBuffering: isBuffering,
+        sonyPlayback: _sonyPlayback,
+        isStarting: _isStarting,
         isPlaying: isPlaying,
         aspectRatio: aspectRatio,
         onChangeSubSource: _parseData,
-        changeChannelSources: _changeChannelSources,
       );
     }
     return Material(
@@ -358,9 +549,10 @@ class _LiveHomePageState extends State<LiveHomePage> {
   }
 
   Future<void> _changeChannelSources([FocusNode? videoNode]) async {
-    LogUtil.v('_changeChannelSources:::::::::::');
+    final channel = _currentChannel;
+    final sources = channel?.urls;
+    if (sources == null || sources.isEmpty) return;
     videoNode?.unfocus();
-    List<String> sources = _currentChannel!.urls!;
     final selectedIndex = await showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -412,15 +604,16 @@ class _LiveHomePageState extends State<LiveHomePage> {
         );
       },
     );
+    if (!mounted) return;
     videoNode?.requestFocus();
-    if (selectedIndex != null && _sourceIndex != selectedIndex) {
+    if (identical(channel, _currentChannel) && selectedIndex != null && _sourceIndex != selectedIndex) {
       _sourceIndex = selectedIndex;
       LogUtil.v('切换线路:====线路${_sourceIndex + 1}');
       _playVideo('changeChannelSources方法进入');
     }
   }
 
-  _nextChannel() async {
+  Future<void> _nextChannel() async {
     if (toastString == 'UNKNOWN') return;
     final lastIndex = _channelSerialNum + 1;
     final channel = M3uUtil.serialNumMap[lastIndex.toString()];
@@ -433,7 +626,7 @@ class _LiveHomePageState extends State<LiveHomePage> {
     }
   }
 
-  _previousChannel() async {
+  Future<void> _previousChannel() async {
     if (toastString == 'UNKNOWN') return;
     final lastIndex = _channelSerialNum - 1;
     final channel = M3uUtil.serialNumMap[lastIndex.toString()];
@@ -446,7 +639,7 @@ class _LiveHomePageState extends State<LiveHomePage> {
     }
   }
 
-  _switchSource() async {
+  Future<void> _switchSource() async {
     if (toastString == 'UNKNOWN') return;
     _sourceIndex = (_sourceIndex + 1) % _currentChannel!.urls!.length;
     if (_currentChannel!.urls!.length == 1) {
@@ -455,7 +648,7 @@ class _LiveHomePageState extends State<LiveHomePage> {
     _playVideo('switchSource点击屏幕切换线路方法进入');
   }
 
-  _pushSettingPage(BuildContext context) async {
+  Future<void> _pushSettingPage(BuildContext context) async {
     LogUtil.v('设置：：：：');
     _playerController?.pause();
     await M3uUtil.openAddSource(context);
@@ -467,7 +660,7 @@ class _LiveHomePageState extends State<LiveHomePage> {
     }
   }
 
-  _pushChannelDrawer(BuildContext context) {
+  void _pushChannelDrawer(BuildContext context) {
     if (toastString == 'UNKNOWN') return;
     LogUtil.v('节目菜单：：：：');
     Scaffold.of(context).openDrawer();

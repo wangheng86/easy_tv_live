@@ -86,14 +86,6 @@ class _SettingPageState extends State<SettingPage> {
             },
           ),
           ListTile(
-            title: const Text('赞赏榜'),
-            leading: const Icon(Icons.card_giftcard),
-            trailing: const Icon(Icons.arrow_right),
-            onTap: () {
-              Navigator.pushNamed(context, RouterKeys.settingReward);
-            },
-          ),
-          ListTile(
             title: const Text('字体'),
             leading: const Icon(Icons.text_fields),
             trailing: const Icon(Icons.arrow_right),

@@ -3,13 +3,15 @@ import 'package:path/path.dart' as p;
 
 import '../entity/sub_scribe_model.dart';
 import '../generated/l10n.dart';
+import '../tv/tv_panel_style.dart';
 
 class FocusCard extends StatefulWidget {
   final SubScribeModel model;
+  final bool isTV;
   final GestureTapCallback? onDelete;
   final GestureTapCallback? onUse;
   final ValueChanged<String>? onEdit;
-  const FocusCard({super.key, required this.model, required this.onDelete, this.onUse,this.onEdit});
+  const FocusCard({super.key, required this.model, required this.onDelete, this.onUse, this.onEdit, this.isTV = false});
 
   @override
   State<FocusCard> createState() => _FocusCardState();
@@ -40,11 +42,15 @@ class _FocusCardState extends State<FocusCard> {
 
   @override
   Widget build(BuildContext context) {
+    final selected = widget.model.selected == true;
+    final cardColor = widget.isTV
+        ? (selected ? TvPanelStyle.selected : TvPanelStyle.raised)
+        : (selected ? Colors.redAccent.withValues(alpha: 0.5) : const Color(0xFF2B2D30));
     return Container(
       padding: const EdgeInsets.only(top: 20, left: 20, right: 10, bottom: 12),
       decoration: BoxDecoration(
-        color: widget.model.selected == true ? Colors.redAccent.withValues(alpha: 0.5) : const Color(0xFF2B2D30),
-        borderRadius: BorderRadius.circular(12),
+        color: cardColor,
+        borderRadius: widget.isTV ? BorderRadius.zero : BorderRadius.circular(12),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -56,14 +62,26 @@ class _FocusCardState extends State<FocusCard> {
                 Container(
                   margin: const EdgeInsets.only(right: 10),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                  decoration: BoxDecoration(color: const Color(0xA4A27672), borderRadius: BorderRadius.circular(4)),
-                  child: const Text('本地', style: TextStyle(color: Colors.yellow, fontSize: 12)),
+                  decoration: BoxDecoration(
+                    color: widget.isTV ? Colors.white12 : const Color(0xA4A27672),
+                    borderRadius: widget.isTV ? BorderRadius.zero : BorderRadius.circular(4),
+                  ),
+                  child: Text('本地', style: widget.isTV ? TvPanelStyle.settingsNote : const TextStyle(color: Colors.yellow, fontSize: 12)),
                 ),
-              Text(_calcLinkName(), style: const TextStyle(fontSize: 20)),
+              Flexible(
+                child: Text(
+                  _calcLinkName(),
+                  overflow: TextOverflow.ellipsis,
+                  style: widget.isTV ? TvPanelStyle.settingsItem : const TextStyle(fontSize: 20),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          Text('${S.current.createTime}：${widget.model.time}', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 14)),
+          Text(
+            '${S.current.createTime}：${widget.model.time}',
+            style: widget.isTV ? TvPanelStyle.settingsNote : const TextStyle(color: Colors.white54, fontSize: 14),
+          ),
           const SizedBox(height: 12),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -79,7 +97,7 @@ class _FocusCardState extends State<FocusCard> {
                       return AlertDialog(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         backgroundColor: const Color(0xFF393B40),
-                        title: Text(S.current.edit, style: const TextStyle(color: Colors.white, fontSize: 20)),
+                        title: Text(S.current.edit, style: widget.isTV ? TvPanelStyle.settingsTitle : const TextStyle(color: Colors.white, fontSize: 20)),
                         content: SingleChildScrollView(
                           child: TextField(
                             autofocus: true,
@@ -144,20 +162,20 @@ class _FocusCardState extends State<FocusCard> {
                         return AlertDialog(
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           backgroundColor: const Color(0xFF393B40),
-                          content: Text(S.current.dialogDeleteContent, style: const TextStyle(color: Colors.white, fontSize: 20)),
+                          content: Text(S.current.dialogDeleteContent, style: widget.isTV ? TvPanelStyle.settingsBody : const TextStyle(color: Colors.white, fontSize: 20)),
                           actions: [
                             TextButton(
                               autofocus: true,
                               onPressed: () {
                                 Navigator.pop(context, false);
                               },
-                              child: Text(S.current.dialogCancel, style: const TextStyle(fontSize: 17)),
+                              child: Text(S.current.dialogCancel, style: widget.isTV ? null : const TextStyle(fontSize: 17)),
                             ),
                             TextButton(
                               onPressed: () {
                                 Navigator.pop(context, true);
                               },
-                              child: Text(S.current.dialogConfirm, style: const TextStyle(fontSize: 17)),
+                              child: Text(S.current.dialogConfirm, style: widget.isTV ? null : const TextStyle(fontSize: 17)),
                             ),
                           ],
                         );

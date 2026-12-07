@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:easy_tv_live/tv/html_string.dart';
+import 'package:easy_tv_live/tv/tv_panel_style.dart';
 import 'package:easy_tv_live/util/date_util.dart';
 import 'package:easy_tv_live/util/device_sync_util.dart';
 import 'package:easy_tv_live/util/http_util.dart';
@@ -118,7 +119,7 @@ class _SubScribePageState extends State<SubScribePage> {
   _localNet() async {
     _ip = await RemoteUtil.getCurrentIP();
     if (_ip == null || _ip == '') {
-      EasyLoading.showToast('无法获取本机IP');
+      EasyLoading.showToast('无法获取本机网络地址');
       return;
     }
     await _bindRemoteIP();
@@ -236,12 +237,10 @@ class _SubScribePageState extends State<SubScribePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: widget.isTV ? const Color(0xFF1E2022) : null,
       appBar: AppBar(
-        backgroundColor: widget.isTV ? const Color(0xFF1E2022) : null,
-        title: Text(S.current.subscribe),
+        title: Text(widget.isTV ? '直播订阅' : S.of(context).subscribe),
         centerTitle: false,
-        leading: widget.isTV ? const SizedBox.shrink() : null,
+        automaticallyImplyLeading: !widget.isTV,
         actions: [
           TextButton(onPressed: _addLocalM3u, child: Text('本地添加')),
           TextButton(onPressed: _addM3uSource, child: Text('网络添加')),
@@ -274,6 +273,7 @@ class _SubScribePageState extends State<SubScribePage> {
                       return Builder(
                         builder: (context) {
                           return FocusCard(
+                            isTV: widget.isTV,
                             model: model,
                             onDelete: () async {
                               _m3uList.removeAt(index);
@@ -315,7 +315,10 @@ class _SubScribePageState extends State<SubScribePage> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Text(S.current.tvScanTip, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text(
+                            S.current.tvScanTip,
+                            style: widget.isTV ? TvPanelStyle.settingsItem : const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                          ),
                           Container(
                             decoration: const BoxDecoration(color: Colors.white),
                             margin: const EdgeInsets.all(10),
@@ -324,8 +327,16 @@ class _SubScribePageState extends State<SubScribePage> {
                             child: _address == null ? null : PrettyQrView.data(data: _address!),
                           ),
                           if (_address != null)
-                            Container(margin: const EdgeInsets.only(bottom: 20), child: Text(S.current.pushAddress(_address ?? ''))),
-                          Text(S.current.tvPushContent),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Text(S.current.pushAddress(_address ?? ''), style: widget.isTV ? TvPanelStyle.settingsNote : null),
+                            ),
+                          Text(
+                            '请让手机和电视连接到同一无线网络。\n'
+                            '使用本应用的手机版扫码，可添加订阅并同步设置。\n'
+                            '也可以用其他扫码工具打开推送页面，填写订阅地址后提交。',
+                            style: widget.isTV ? TvPanelStyle.settingsBody : null,
+                          ),
                         ],
                       ),
                     ),
@@ -369,7 +380,7 @@ class _SubScribePageState extends State<SubScribePage> {
           if (!widget.isTV)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(S.current.pasterContent, style: const TextStyle(color: Color(0xFF999999))),
+              child: Text(S.current.pasterContent, style: widget.isTV ? TvPanelStyle.settingsNote : const TextStyle(color: Color(0xFF999999))),
             ),
           SizedBox(height: MediaQuery.of(context).padding.bottom + 10),
         ],
@@ -415,7 +426,9 @@ class _SubScribePageState extends State<SubScribePage> {
     final res = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(10))),
+      shape: widget.isTV
+          ? const RoundedRectangleBorder()
+          : const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(10))),
       builder: (context) {
         return SingleChildScrollView(
           child: LayoutBuilder(
@@ -495,7 +508,7 @@ class _SubScribePageState extends State<SubScribePage> {
         });
       });
     } else {
-      EasyLoading.showToast(S.current.addNoHttpLink);
+      EasyLoading.showToast(widget.isTV ? '请输入有效的网络订阅地址' : S.current.addNoHttpLink);
     }
   }
 
