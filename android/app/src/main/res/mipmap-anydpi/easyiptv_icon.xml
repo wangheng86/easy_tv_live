@@ -5,5 +5,5 @@
         android:width="56dp"
         android:height="56dp"
         android:gravity="center"
-        android:drawable="@drawable/easyiptv_mark" />
+        android:drawable="@drawable/easyiptv_startup_mark" />
 </layer-list>

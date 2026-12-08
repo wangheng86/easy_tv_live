@@ -667,15 +667,7 @@ class _TvPageState extends State<TvPage> {
   Widget _buildVideoPlaceholder() {
     if (_drawerIsOpen) return const SizedBox.shrink();
     if (widget.isStarting) {
-      return Center(
-        child: Semantics(
-          label: '「电视」正在启动',
-          child: const CustomPaint(
-            painter: _StartupTvPainter(),
-            size: Size.square(80),
-          ),
-        ),
-      );
+      return const Center(child: _StartupTvMark());
     }
     final message = widget.toastString;
     if (message == null || message.isEmpty) return const SizedBox.shrink();
@@ -736,27 +728,122 @@ class _TvPageState extends State<TvPage> {
   }
 }
 
+class _StartupTvMark extends StatefulWidget {
+  const _StartupTvMark();
+
+  @override
+  State<_StartupTvMark> createState() => _StartupTvMarkState();
+}
+
+class _StartupTvMarkState extends State<_StartupTvMark>
+    with SingleTickerProviderStateMixin {
+  late final _sheen = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sheen.reset();
+    } else if (!_sheen.isAnimating) {
+      _sheen.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sheen.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '「电视」正在启动',
+    child: RepaintBoundary(
+      child: CustomPaint(
+        painter: _StartupTvPainter(_sheen),
+        size: const Size.square(112),
+      ),
+    ),
+  );
+}
+
 class _StartupTvPainter extends CustomPainter {
-  const _StartupTvPainter();
+  _StartupTvPainter(this.sheen) : super(repaint: sheen);
+
+  static final _lettering = Path()
+    ..moveTo(30.5, 32.8125)
+    ..lineTo(39, 32.8125)
+    ..lineTo(39, 34.4125)
+    ..lineTo(35.55, 34.4125)
+    ..lineTo(35.55, 41.8125)
+    ..lineTo(33.95, 41.8125)
+    ..lineTo(33.95, 34.4125)
+    ..lineTo(30.5, 34.4125)
+    ..close()
+    ..moveTo(40.75, 32.8125)
+    ..lineTo(42.55, 32.8125)
+    ..lineTo(45, 39.65)
+    ..lineTo(47.45, 32.8125)
+    ..lineTo(49.25, 32.8125)
+    ..lineTo(45.9, 41.8125)
+    ..lineTo(44.1, 41.8125)
+    ..close();
+
+  final Animation<double> sheen;
 
   @override
   void paint(Canvas canvas, Size size) {
     // Match the native launch mark at drawable/easyiptv_startup_mark.xml.
-    final outline = Paint()
-      ..color = const Color(0xFFEEF3F8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawRRect(RRect.fromLTRBXY(14, 23, 66, 53, 5.5, 5.5), outline);
-    canvas.drawLine(const Offset(40, 53), const Offset(40, 59.5), outline);
-    canvas.drawLine(
-      const Offset(34.5, 59.5),
-      const Offset(45.5, 59.5),
-      outline,
+    final bezel = Paint()..color = const Color(0xFFE8EBEF);
+    const frameBounds = Rect.fromLTWH(14, 20.8125, 52, 33);
+    final screenBounds = frameBounds.deflate(2);
+    final screen = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF484848), Colors.black],
+      ).createShader(screenBounds);
+    canvas.save();
+    canvas.scale(size.width / 80, size.height / 80);
+    canvas.drawRect(const Rect.fromLTRB(29.5, 53.3125, 50.5, 56.3125), bezel);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(frameBounds, const Radius.circular(1.25)),
+      bezel,
     );
+    canvas.drawRect(screenBounds, screen);
+    final sweep = (sheen.value - 0.12) / 0.66;
+    if (sweep > 0 && sweep < 1) {
+      final reflection = Rect.fromCenter(
+        center: Offset(
+          screenBounds.left - 20 + (screenBounds.width + 40) * sweep,
+          screenBounds.center.dy,
+        ),
+        width: 23,
+        height: 16,
+      );
+      final highlight = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment(-1, -0.6),
+          end: Alignment(1, 0.6),
+          colors: [
+            Colors.transparent,
+            Color(0x24FFFFFF),
+            Color(0x60FFFFFF),
+            Color(0x1CFFFFFF),
+            Colors.transparent,
+          ],
+          stops: [0, 0.3, 0.49, 0.68, 1],
+        ).createShader(reflection);
+      canvas.drawRect(screenBounds, highlight);
+    }
+    canvas.drawPath(_lettering, bezel);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _StartupTvPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _StartupTvPainter oldDelegate) =>
+      oldDelegate.sheen != sheen;
 }

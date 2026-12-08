@@ -396,15 +396,28 @@ void main() {
       tester.getCenter(startupIcon),
       tester.getCenter(find.byType(Scaffold)),
     );
-    expect(tester.getSize(startupIcon), const Size.square(80));
+    expect(tester.getSize(startupIcon), const Size.square(112));
+    expect(tester.hasRunningAnimations, isTrue);
 
     await tester.pumpWidget(tv(starting: false));
     expect(startupIcon, findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
     expect(find.byType(Text), findsNothing);
     expect(find.byType(ImageFiltered), findsNothing);
 
     await tester.pumpWidget(tv(starting: false, message: '播放失败'));
     expect(find.text('播放失败'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: TvPage(channelSerialNum: 1, isStarting: true),
+        ),
+      ),
+    );
+    expect(startupIcon, findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('playback status fades out and returns in the channel drawer', (

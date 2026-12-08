@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Center the 80dp mark in Android 12's 288dp splash icon box. -->
+<!-- Center the 112dp mark in Android 12's 288dp splash icon box. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/easyiptv_startup_mark"
-    android:inset="104dp" />
+    android:inset="88dp" />
