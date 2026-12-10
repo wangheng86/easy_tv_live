@@ -29,7 +29,10 @@ void main() {
           messenger.handlePlatformMessage(
             channel.name,
             const StandardMethodCodec().encodeMethodCall(
-              MethodCall(method, arguments),
+              MethodCall(method, {
+                if (method == 'state') 'positionMs': 0,
+                ...arguments,
+              }),
             ),
             (_) {},
           );
@@ -65,6 +68,47 @@ void main() {
       expect(calls.last.arguments, {'request': 2, 'positionMs': 35000});
       await playback.tune(3, uri, catchup: false);
       expect(playback.isSeekable, isFalse);
+      expect(playback.value.size.aspectRatio, 16 / 9);
+      await receive('state', {
+        'request': 3,
+        'initialized': true,
+        'width': 1536,
+        'height': 1080,
+      });
+      await playback.tune(
+        4,
+        Uri.parse('https://example.test/other.m3u8'),
+        catchup: false,
+      );
+      expect(playback.value.size.aspectRatio, 16 / 9);
+      await playback.tune(5, uri, catchup: false);
+      await receive('state', {
+        'request': 5,
+        'initialized': false,
+        'width': 0,
+        'height': 0,
+      });
+      expect(playback.value.isInitialized, isFalse);
+      expect(playback.value.size.aspectRatio, 1536 / 1080);
+
+      await playback.setAspectRatio(16 / 9);
+      final sourceState = {
+        'request': 5,
+        'initialized': true,
+        'width': 1536,
+        'height': 1080,
+      };
+      await receive('state', sourceState);
+      expect(playback.value.isInitialized, isFalse);
+      await receive('state', {...sourceState, 'aspectRatio': 16 / 9});
+      expect(playback.value.isInitialized, isTrue);
+      expect(playback.value.size.aspectRatio, 16 / 9);
+      await playback.setAspectRatio(4 / 3);
+      await receive('state', {...sourceState, 'aspectRatio': 4 / 3});
+      expect(playback.value.aspectRatio, 4 / 3);
+      await playback.setAspectRatio(null);
+      await receive('state', sourceState);
+      expect(playback.value.aspectRatio, 1536 / 1080);
     },
   );
 }

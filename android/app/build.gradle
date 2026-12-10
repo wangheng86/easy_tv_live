@@ -32,6 +32,10 @@ android {
         targetSdk = 35
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
+        manifestPlaceholders += [
+            sonyStartupSource: providers.gradleProperty("sonyStartupSource").getOrElse(""),
+            sonyStartupCodecs: providers.gradleProperty("sonyStartupCodecs").getOrElse("")
+        ]
     }
 
     signingConfigs {
@@ -53,6 +57,7 @@ android {
 dependencies {
     // Match the Media3 version used by video_player_android 2.9.4.
     implementation "androidx.media3:media3-exoplayer:1.9.2"
+    implementation "androidx.media3:media3-exoplayer-hls:1.9.2"
 }
 
 flutter {

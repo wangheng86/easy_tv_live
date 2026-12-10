@@ -1,5 +1,6 @@
 package com.aiyakuaile.tvlive
 
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.media3.common.util.UnstableApi
 import io.flutter.embedding.android.FlutterActivity
@@ -21,10 +22,17 @@ class MainActivity : FlutterActivity() {
             }
         }
         if (isMt5893) {
-            val playback = SonyTvPlayback(this, messenger)
+            val config = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
+            val source = config?.getString("easyiptv.sonyStartupSource").orEmpty()
+            val codecs = config?.getString("easyiptv.sonyStartupCodecs").orEmpty()
+            val launchCache = if (source.isNotBlank() && codecs.isNotBlank()) {
+                SonyLiveLaunchCache(applicationContext, source, codecs)
+            } else null
+            val playback = SonyTvPlayback(this, messenger, launchCache)
             sonyPlayback = playback
             flutterEngine.platformViewsController.registry
                 .registerViewFactory("easyiptv/sony-tv-surface", playback.viewFactory)
+            playback.prepareLastLiveSource()
         }
     }
 

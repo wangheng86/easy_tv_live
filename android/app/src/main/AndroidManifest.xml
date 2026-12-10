@@ -63,6 +63,10 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
         </activity>
+        <meta-data android:name="easyiptv.sonyStartupSource"
+            android:value="${sonyStartupSource}" />
+        <meta-data android:name="easyiptv.sonyStartupCodecs"
+            android:value="${sonyStartupCodecs}" />
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="false" />

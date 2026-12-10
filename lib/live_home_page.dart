@@ -105,7 +105,14 @@ class _LiveHomePageState extends State<LiveHomePage> {
       final sony = _sonyPlayback;
       if (sony != null) {
         _startNativeFrameTimeout();
-        await sony.tune(request, uri, userAgent: ua, catchup: catchup != null);
+        await sony.tune(
+          request,
+          uri,
+          userAgent: ua,
+          catchup: catchup != null,
+          channelSerial: catchup == null && _sourceIndex == 0 ? _channelSerialNum : null,
+          aspectRatio: preferences.channelAspectRatio(channel).ratio,
+        );
         return;
       }
 
@@ -240,7 +247,9 @@ class _LiveHomePageState extends State<LiveHomePage> {
       _reportFirstFrame(elapsed);
     }
     final completed = _catchup != null && value.isCompleted;
-    final ratio = value.size.isEmpty ? aspectRatio : value.aspectRatio;
+    final size = value.size;
+    // The video_player getter returns 1.0 until the first frame is ready.
+    final ratio = size.isEmpty ? aspectRatio : size.width / size.height;
     if (isBuffering != value.isBuffering || isPlaying != value.isPlaying ||
         _catchupCompleted != completed || aspectRatio != ratio) {
       setState(() {
@@ -444,7 +453,11 @@ class _LiveHomePageState extends State<LiveHomePage> {
         sonyPlayback: _sonyPlayback,
         isStarting: _isStarting,
         isPlaying: isPlaying,
-        aspectRatio: aspectRatio,
+        aspectRatio: _sonyPlayback == null
+            ? context.select<ThemeProvider, double?>(
+                (theme) => theme.channelAspectRatio(_currentChannel).ratio,
+              ) ?? aspectRatio
+            : aspectRatio,
         onChangeSubSource: _parseData,
       );
     }

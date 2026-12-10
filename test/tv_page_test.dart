@@ -2,6 +2,7 @@ import 'package:easy_tv_live/entity/play_channel_list_model.dart';
 import 'package:easy_tv_live/provider/download_provider.dart';
 import 'package:easy_tv_live/provider/theme_provider.dart';
 import 'package:easy_tv_live/setting/setting_beautify_page.dart';
+import 'package:easy_tv_live/tv/sony_tv_playback.dart';
 import 'package:easy_tv_live/tv/tv_channel_drawer_page.dart';
 import 'package:easy_tv_live/tv/tv_page.dart';
 import 'package:easy_tv_live/util/check_version_util.dart';
@@ -364,6 +365,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
       await tester.pump();
       expect(find.text('2'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('2')).dy, 30);
       await tester.pump(const Duration(seconds: 2));
       expect(selected, [last, first, last, first, next]);
       expect(find.text('2'), findsNothing);
@@ -418,6 +420,42 @@ void main() {
     );
     expect(startupIcon, findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('Sony video Surface starts without a Flutter startup mark', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      _,
+    ) async {
+      return null;
+    });
+    final playback = SonyTvPlayback(onFirstFrame: (_) {});
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TvPage(
+            channelSerialNum: 1,
+            isStarting: true,
+            sonyPlayback: playback,
+          ),
+        ),
+      );
+      expect(find.byType(SonyTvSurface), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.label == '「电视」正在启动',
+        ),
+        findsNothing,
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      playback.dispose();
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+    }
   });
 
   testWidgets('playback status fades out and returns in the channel drawer', (
@@ -533,6 +571,64 @@ void main() {
     expect(observer.routes.last, isA<PageRouteBuilder<bool>>());
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'channel drawer menu sets the focused channel aspect without tuning',
+    (tester) async {
+      final theme = ThemeProvider();
+      addTearDown(theme.dispose);
+      final scaffold = GlobalKey<ScaffoldState>();
+      final channel = Channel(serialNum: 50, title: '青海卫视HD');
+      final selections = <(Channel, ChannelAspectRatio)>[];
+      var tuned = false;
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: theme,
+          child: MaterialApp(
+            home: Scaffold(
+              key: scaffold,
+              drawer: TVChannelDrawerPage(
+                channelCursors: {},
+                channelListModel: PlayChannelListModel(
+                  playList: [
+                    PlayModel(group: '卫视', channel: [channel]),
+                  ],
+                ),
+                onAspectRatioChanged: (channel, mode) =>
+                    selections.add((channel, mode)),
+                onTapChannel: (_) => tuned = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      scaffold.currentState!.openDrawer();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.pump();
+      expect(find.text('强制 16:9'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('原生')).dy,
+        greaterThan(tester.getBottomLeft(find.text('青海卫视')).dy),
+      );
+      expect(
+        tester.getCenter(find.text('原生')).dy,
+        closeTo(tester.getCenter(find.text('强制 4:3')).dy, 0.1),
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('强制 16:9'), findsNothing);
+      expect(scaffold.currentState!.isDrawerOpen, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(selections, [(channel, ChannelAspectRatio.standard)]);
+      expect(tuned, isFalse);
+      expect(scaffold.currentState!.isDrawerOpen, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('TV settings update the channel drawer timeout', (tester) async {
     final isTV = CheckVersionUtil.isTV;

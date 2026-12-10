@@ -93,6 +93,7 @@ class _TvPageState extends State<TvPage> {
 
   bool _drawerIsOpen = false;
   bool _isPlaybackStatusVisible = false;
+  ({int request, double? ratio})? _drawerAspectChange;
 
   final ValueNotifier<String> _digitSelValue = ValueNotifier('');
 
@@ -287,6 +288,15 @@ class _TvPageState extends State<TvPage> {
     }
   }
 
+  void _applyDrawerAspectRatio() {
+    if (!mounted || _drawerIsOpen) return;
+    final change = _drawerAspectChange;
+    _drawerAspectChange = null;
+    if (change != null && change.request == widget.playbackRequest) {
+      unawaited(widget.sonyPlayback?.setAspectRatio(change.ratio));
+    }
+  }
+
   Future<void> _focusControlEvent(BuildContext context, KeyEvent e) async {
     if (!_debounce) return;
     _debounce = false;
@@ -443,6 +453,15 @@ class _TvPageState extends State<TvPage> {
         channelCursors: _channelCursors,
         onTapChannel: widget.onTapChannel,
         onPlayCatchup: widget.onPlayCatchup,
+        onAspectRatioChanged: (channel, mode) {
+          if (channel.serialNum == widget.channelSerialNum) {
+            _drawerAspectChange = (
+              request: widget.playbackRequest,
+              ratio: mode.ratio,
+            );
+          }
+        },
+        onDismissed: _applyDrawerAspectRatio,
         catchupProgramme: catchup,
         playerController: _playback,
         isPlaying: widget.isPlaying,
@@ -486,7 +505,7 @@ class _TvPageState extends State<TvPage> {
                               ) {
                                 if (value.isNotEmpty) {
                                   return Positioned(
-                                    top: MediaQuery.paddingOf(context).top + 72,
+                                    top: MediaQuery.paddingOf(context).top + 20,
                                     right:
                                         MediaQuery.paddingOf(context).right +
                                         24,
@@ -540,7 +559,12 @@ class _TvPageState extends State<TvPage> {
           Positioned(
             top: safeArea.top + 20,
             right: safeArea.right + 24,
-            child: _playbackOverlay(showStatus ? _buildPlaybackStatus() : null),
+            child: ValueListenableBuilder<String>(
+              valueListenable: _digitSelValue,
+              builder: (_, digits, _) => digits.isEmpty
+                  ? _playbackOverlay(showStatus ? _buildPlaybackStatus() : null)
+                  : const SizedBox.shrink(),
+            ),
           ),
           if (catchup != null && playback != null)
             Positioned(
@@ -649,7 +673,9 @@ class _TvPageState extends State<TvPage> {
           ),
           ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: sony,
-            child: _buildVideoPlaceholder(),
+            // Android's launch theme owns the startup mark on this path.
+            // Keep it out of frames that are composed with the video Surface.
+            child: widget.isStarting ? null : _buildVideoPlaceholder(),
             builder: (context, value, child) => value.isInitialized
                 ? const SizedBox.shrink()
                 : ColoredBox(color: Colors.black, child: child),

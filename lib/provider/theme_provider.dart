@@ -4,6 +4,18 @@ import 'package:flutter/foundation.dart';
 import 'package:sp_util/sp_util.dart';
 
 import '../util/font_util.dart';
+import '../entity/play_channel_list_model.dart';
+
+enum ChannelAspectRatio {
+  original('原生', null),
+  wide('强制 16:9', 16 / 9),
+  standard('强制 4:3', 4 / 3);
+
+  const ChannelAspectRatio(this.label, this.ratio);
+
+  final String label;
+  final double? ratio;
+}
 
 class ThemeProvider extends ChangeNotifier {
   static const defaultChannelDrawerIdleSeconds = 30;
@@ -32,6 +44,30 @@ class ThemeProvider extends ChangeNotifier {
   int get prePlaySerialNum => _prePlaySerialNum;
   int get timeoutSwitchLine => _timeoutSwitchLine;
   int get channelDrawerIdleSeconds => _channelDrawerIdleSeconds;
+
+  ChannelAspectRatio channelAspectRatio(Channel? channel) {
+    final title = _channelTitle(channel);
+    if (title.isEmpty) return ChannelAspectRatio.original;
+    final saved = SpUtil.getString('channelAspectRatio.$title');
+    return ChannelAspectRatio.values.firstWhere(
+      (mode) => mode.name == saved,
+      orElse: () => title == '青海卫视'
+          ? ChannelAspectRatio.wide
+          : ChannelAspectRatio.original,
+    );
+  }
+
+  void setChannelAspectRatio(Channel channel, ChannelAspectRatio mode) {
+    final title = _channelTitle(channel);
+    if (title.isEmpty || channelAspectRatio(channel) == mode) return;
+    SpUtil.putString('channelAspectRatio.$title', mode.name);
+    notifyListeners();
+  }
+
+  String _channelTitle(Channel? channel) => (channel?.title ?? '')
+      .replaceAll(RegExp(r'\s+'), '')
+      .replaceFirst(RegExp(r'(?:4K|FHD|HD)$', caseSensitive: false), '')
+      .toLowerCase();
   bool get isOpenRemoteControl =>
       _remoteControlLink != null && _remoteControlLink!.isNotEmpty;
   String? get remoteControlLink => _remoteControlLink;

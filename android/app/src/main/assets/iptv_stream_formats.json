@@ -1,0 +1,2325 @@
+[
+  {
+    "number": 1,
+    "name": "CCTV-1HD",
+    "epg_id": "1",
+    "url_sha256": "18fac80257b59c78af0922fddda17e493b61b95a65493e41a32044eb7d27c413",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "950d404bd8f3e7bab19c710be66d242637db062a59fd8734c307eb4c4271d2b5"
+  },
+  {
+    "number": 2,
+    "name": "CCTV-2HD",
+    "epg_id": "2",
+    "url_sha256": "bfa1f2e6eee553b90d8b05c7fe274c146654539f4c5f62f31f5e4b431d9bc7ae",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "f02d977ee627dfe8ce1bcae9e44ac77191408c120216c4a83dcb5fe09802d3cf"
+  },
+  {
+    "number": 3,
+    "name": "CCTV-3HD",
+    "epg_id": "3",
+    "url_sha256": "7dc056f275601ca184f2ed5f933cbc590abddfdf8369a2bc34bc0e086fcd4acc",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "8ccff856c889f99624fcebd54bd23a152e941cadab740278bfe3657b22eee76a"
+  },
+  {
+    "number": 4,
+    "name": "CCTV-4HD",
+    "epg_id": "4",
+    "url_sha256": "8574f642ab1c611f21fd5702b595c39c406fea6c43984b066d531617f5ce18b2",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "bf98cb055e881c3e629d19b71550da7958da0f3adab6c3e3f74e80e933779622"
+  },
+  {
+    "number": 5,
+    "name": "CCTV-5HD",
+    "epg_id": "5",
+    "url_sha256": "b75a51141b46eebbff20713da8738f966f38e95b1edb56f4b155e400cd7364fb",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "5251b8caf33beabed25662ef16faabcd7b876d09cbdc3d6d0adc3a596a0ff129"
+  },
+  {
+    "number": 6,
+    "name": "CCTV-6HD",
+    "epg_id": "7",
+    "url_sha256": "b240c745ca19ff2c55b067ed8a988bcb40cf7077e531ffafbfae40082a74be7e",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "e932482700c58c96a9396daaab890c1972fe9b18c6cfaca6f555db7a163136e6"
+  },
+  {
+    "number": 7,
+    "name": "CCTV-7HD",
+    "epg_id": "8",
+    "url_sha256": "3cc83d2820c4abe179db9b60aebcb727fe7fe457c6765b47110fa58742606c86",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "bcdf1082da27df1dddf37951c36e071c9fa88ef87156f4ad6c8de8b848c2cf30"
+  },
+  {
+    "number": 8,
+    "name": "CCTV-8HD",
+    "epg_id": "9",
+    "url_sha256": "87cd0a33d547a99ad8c17e6e679e44d521e4fb5aa37a248139168a24c226391f",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "97620f938e1a7f5e6e192c0cd9ad5929a42b18e9d9ae90319b546d8fe04e5d86"
+  },
+  {
+    "number": 9,
+    "name": "CCTV-9HD",
+    "epg_id": "10",
+    "url_sha256": "a4724ce09c4d137cbeafb8fbecb9de1fed6930b0dc56437e2e98aa6299ef45bd",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "046355b71afccb204a39c8c2ea3a4b3b4c933075d70a9cc2dcd0f335ee0cecfd"
+  },
+  {
+    "number": 10,
+    "name": "CCTV-10HD",
+    "epg_id": "11",
+    "url_sha256": "6609b8d9d5e5ad594bb6bbac718bf9d4ffc28f86c9212cd2a9bdf03363f74e9e",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "13e576d2227f03c4da841ff44c724466a9b1ce130f6444f74a2b66adff6ce95c"
+  },
+  {
+    "number": 11,
+    "name": "CCTV-11HD",
+    "epg_id": "12",
+    "url_sha256": "3c5c578aaf70302d28dc9b3c2d5ff27428d5026d842cafa8f4838f74daf64363",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "66eef0a132d918cfa52d0a6376d4aee6fa4348ad00c643a7b885f9b5cad103ff"
+  },
+  {
+    "number": 12,
+    "name": "CCTV-12HD",
+    "epg_id": "13",
+    "url_sha256": "f9cbe85c975ff44e2d24fc23a707c9f34370fe44309a65a08f8d9e2433a2d623",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "28d0d2868012733660e43afdd8fde282d78a05dc73b09f52dc892103aa001812"
+  },
+  {
+    "number": 13,
+    "name": "CCTV-13HD",
+    "epg_id": "14",
+    "url_sha256": "044f38f8fbe5d2c4469678b477571cc92f8a3b01963f99457e184eca10025615",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "f5de680099a282e61fcb472fc1448559e171b5a1b86abeeca03944d87c75d5e6"
+  },
+  {
+    "number": 14,
+    "name": "CCTV-14HD",
+    "epg_id": "15",
+    "url_sha256": "486bb4fa4a0ddf2225ece66ee28b73ee20787a1134a94c62be18733e2939f161",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "7290684533ef1e72548634663530f9cf5e04c86d7e5ddb8b1f5aa0e8d41d57d6"
+  },
+  {
+    "number": 15,
+    "name": "CCTV-15HD",
+    "epg_id": "16",
+    "url_sha256": "0029adc68bf2f6d95598488c0642186456a81f865c00daa05a5a7503a6d6c7ab",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "c8efe8715578cb873a684c11e3d09cd3a1208f16e55f48be4ee72539e12f2d32"
+  },
+  {
+    "number": 16,
+    "name": "CCTV-16 4K",
+    "epg_id": "1864",
+    "url_sha256": "17331d5b4df5528fafaf898d96d18581551dd104cfe6f7cc18b71e51b4eb5ac6",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 97
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "3ebbc65202cdaac585e7a34d474ec1a452ff7ddda6b259d292b78293a5bee93f"
+  },
+  {
+    "number": 17,
+    "name": "CCTV-17HD",
+    "epg_id": "17",
+    "url_sha256": "e511e0f2099ff3fbaba03658b901b1b31801bb60d9ca32dc8b14aa1efcf2b222",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "133d6f7395d700845e095629db526d8be6dc4c98449c5e4e6e955d01aab0effc"
+  },
+  {
+    "number": 18,
+    "name": "CCTV-4K",
+    "epg_id": "106",
+    "url_sha256": "5561e3864eb0f11e710d78fffdd52672a08ee302c438a1419fd7c9c532aab619",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 97
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "78e496a5e81432e6c8630c3f5ec0ae3735eb0778cea41a23b2de4549bcab39b2"
+  },
+  {
+    "number": 19,
+    "name": "新闻综合HD",
+    "epg_id": "1284",
+    "url_sha256": "00b713a9327bda17cb73868b09977c967dd354a312993b8252715e7e691c88e3",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "af836fd81ba63aae5acba4d1da2432a9683d4826b2eb34bf6322e2cd1371e79b"
+  },
+  {
+    "number": 20,
+    "name": "都市频道HD",
+    "epg_id": "",
+    "url_sha256": "13674eb42b3d15ae7eaae64a0e1148ad72db92d3031a704a37bacb945b18b0bd",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "fc1caba5f33e0006139db12560ebce5eb2a5d2004a70d378c8c4ba99faa2f80d"
+  },
+  {
+    "number": 21,
+    "name": "东方影视HD",
+    "epg_id": "1286",
+    "url_sha256": "3caa569a077a411eb6ab8f3bf670b9f54b73323c9c448b6c5fb99531530df367",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "d5e77f2ebb846f5c6c36f05a3047ffaace6f3eae918ba7a71c613b18c2f79239"
+  },
+  {
+    "number": 22,
+    "name": "第一财经HD",
+    "epg_id": "1285",
+    "url_sha256": "423d1d86ae480b62b8d92e702a211d4775f1cba130d16bff43949470cb110de4",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "65baadfdaa6828deefa2450badec9f6c20bee022db3a6cee515afea315a934b6"
+  },
+  {
+    "number": 23,
+    "name": "五星体育HD",
+    "epg_id": "1287",
+    "url_sha256": "af178b72fd539090d875606c3b13828a0173882d0173d0b62a3d6f03c74b1fde",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "5ee26adf6f9c23a1c881b2fb2915191d4620640f50f05ee2ee8f1788754fe1be"
+  },
+  {
+    "number": 24,
+    "name": "哈哈炫动HD",
+    "epg_id": "62",
+    "url_sha256": "c24959dcaee4002a33b3ebfa5d8b13ed1e6eb1c2e012e132e2ca098f9a9b9814",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "c735d5b6578e5659d873833b93b0b563f24beec6115f0268c9aed31cca8d2f97"
+  },
+  {
+    "number": 25,
+    "name": "上海教育HD",
+    "epg_id": "",
+    "url_sha256": "0ed28ed321c100a51e09354eceb2f6d9a01643d66c304981b74fcd6e5a505673",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "d49a69c2d934562929acfd3be17ce6552a8c59f48600a02477f84b0394075d8b"
+  },
+  {
+    "number": 26,
+    "name": "金色学堂HD",
+    "epg_id": "1274",
+    "url_sha256": "7153a27cc342cb4c1aeefa806573d8c26f23c8b0d57a3653ab1ed4caeb5d514e",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "a85b1e29fe34cf3cd9f2ee9ff1018f95c6ead6695bb8608e665427f5612f9d01"
+  },
+  {
+    "number": 27,
+    "name": "东方财经HD",
+    "epg_id": "1258",
+    "url_sha256": "eb7501825c87a48207a0514d334f3968260a4bf629b2768d1230dfc065b9b352",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "9bce66ab5c6843e8fabf54da6abb954d550445df48181c49d8674d519f2f61d6"
+  },
+  {
+    "number": 28,
+    "name": "都市剧场HD",
+    "epg_id": "1282",
+    "url_sha256": "31f35f5ced0ab5e9c686a26fb321c854fcf1ad00c5294907c4d1c591af12d261",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "5fcecf44f0316f4dfef5fdc0134be6b1bb17cc33e61086cdfce6f1bd4d9b23f7"
+  },
+  {
+    "number": 29,
+    "name": "法治天地HD",
+    "epg_id": "1273",
+    "url_sha256": "7194ecc6f8878964db4864c715491bbd9f5f9b37245521fa95797d8fceef53af",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "23e0b296194ba7db08e6408dfb13de231015a10a5c13b7be2e762e0b307b69fd"
+  },
+  {
+    "number": 30,
+    "name": "动漫秀场HD",
+    "epg_id": "1279",
+    "url_sha256": "0e157a54e9a996046499925bc9879fef87670e68634af7ce61aa359598c46908",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "4cd73147a0bdd6ec435168304505d61ae1b37a241155fdb88ae007a87efba817"
+  },
+  {
+    "number": 31,
+    "name": "游戏风云HD",
+    "epg_id": "1283",
+    "url_sha256": "eaca719f70914bb4653167aa767b33e7446e86c381465488e7b224f151c2df2f",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "beef6cd8dfb1c69cf44c460eb59bab9eb4158e9bb1af4dda517adfa82c7d1c8b"
+  },
+  {
+    "number": 32,
+    "name": "生活时尚HD",
+    "epg_id": "1281",
+    "url_sha256": "67455286930ef68a48bfd8ba1d2b537db642639fd41efdb916cdd652f90f1d11",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "fabcba990e1cb374cdbefb4163d03dde8ab696e67afe48c86ce1aead4b256876"
+  },
+  {
+    "number": 33,
+    "name": "乐游HD",
+    "epg_id": "1276",
+    "url_sha256": "ca34454500934348a52dfb9c84e133d4cdd398644414fd5346e8fe9192214d73",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "fba38c6f62b68c3e255d16f7ef7b71004e144275189ae1ef71c748b59fbf1b6f"
+  },
+  {
+    "number": 34,
+    "name": "多彩文体4K",
+    "epg_id": "1277",
+    "url_sha256": "1a4adff4618f488ab95e88d1e88be75fea1087907adf1dfb29957ddd7c90e8f9",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2160,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 104
+    },
+    "audio": [
+      "aac"
+    ],
+    "direct_url_sha256": "86817bf387fe68892fc10967cc22ea198ce3973043b3bd7197a71ce2abff2873"
+  },
+  {
+    "number": 35,
+    "name": "东方卫视4K",
+    "epg_id": "31",
+    "url_sha256": "c28352f8c7e6eeffacdc9e74d8b5fd3052198577ad39ba457986063746946bfa",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2160,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 104
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "45704ef81fa40b3effaabe0b76a2273d9f6928cdfd89e17d24258b7988011496"
+  },
+  {
+    "number": 36,
+    "name": "黑龙江卫视HD",
+    "epg_id": "46",
+    "url_sha256": "b56983d975769f7b8693940045e39b1608ebbbd016017fdf1ae3d6fcfcbd5c00",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "ca4842e2237ecb97b83281eab2294217b08462dfcf7da41c5bdc1aecea9f2e3f"
+  },
+  {
+    "number": 37,
+    "name": "安徽卫视HD",
+    "epg_id": "32",
+    "url_sha256": "5902bb42038dbdc53ab5df44940efd09a118e7c2701289534c4fb028d2072186",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "2d0dad85aadd826d977cf99e81e7cc5b73444dd5a53cfcb7ee3322b5bd9972f2"
+  },
+  {
+    "number": 38,
+    "name": "天津卫视HD",
+    "epg_id": "39",
+    "url_sha256": "9d72408242b7acac90ef7e732cf8f129546bb1a13916ec7e4fa29d864eceb5c7",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "8646f8d2f88ced771f4627687cf5c7da2962e04f7692b85acde7077a05aa4e1e"
+  },
+  {
+    "number": 39,
+    "name": "江西卫视HD",
+    "epg_id": "50",
+    "url_sha256": "4f48640c7aec99a56752fdf2a77d0891c5eac15ff7819cb0d5e6b88c9061b732",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "b452944b65f47f7aa5d63879d1f1b66a327fe18595e3d25e35238e25ba444e1a"
+  },
+  {
+    "number": 40,
+    "name": "辽宁卫视HD",
+    "epg_id": "36",
+    "url_sha256": "04eeeb7ffefe0cb38b9106b96fcfaa1e8bff6d7129e858921a49aac871ddd821",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "c3b504c46da7323170b83a51b709f2b6533a5c6a56fe3f698ee9703e05cdac82"
+  },
+  {
+    "number": 41,
+    "name": "湖北卫视HD",
+    "epg_id": "48",
+    "url_sha256": "cbf902f7070d0ddd89b86c58df4d889abce8c768c0bb40904cbe72e2d54963c6",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "44e0176268829ec115abd3e31d1ec3000b26167edf208328833e9767859f82d3"
+  },
+  {
+    "number": 42,
+    "name": "东南卫视HD",
+    "epg_id": "41",
+    "url_sha256": "557618893b4735a261c12610e2c5190d9ac08d675686fceb7cb6d4159fb7cccb",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "cb02a21be91758b188944de74c02c9640ca2119a840ca908955c8b254d9a0818"
+  },
+  {
+    "number": 43,
+    "name": "重庆卫视HD",
+    "epg_id": "40",
+    "url_sha256": "ebd819fcea55c3b9d6da9a154918cca489dd39325c0b72698370705faba1879c",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "41f7549b68c921595ec9eba47e5f766dfe126f998cec9606b45e05eb366c05e5"
+  },
+  {
+    "number": 44,
+    "name": "河北卫视HD",
+    "epg_id": "45",
+    "url_sha256": "b23e19d593097eb699221e0f6ad14ac3bfdd681392f48e827ee14adddca57ed7",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "0d5c4116378d5654de932a7643c57518cf031025e8b5e0aad0bb71fca3b6fd1e"
+  },
+  {
+    "number": 45,
+    "name": "内蒙古卫视HD",
+    "epg_id": "52",
+    "url_sha256": "785504825617766fc1828918c96db0407679d9a95d2216e1103de8ec6d42d607",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "57550c2ce525fcbe8a1df57cc07aabd0d5dc18ab2ed78f4639d7e381e90f2288"
+  },
+  {
+    "number": 46,
+    "name": "河南卫视HD",
+    "epg_id": "47",
+    "url_sha256": "489274ed5fd978628eea35bd4907c055a10e25f75dadfdf51d1224f3d7b11a11",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "4f9aa8f029589ce7e89ae359af97e9fcaa43044afff5197a1068ea9901e9e6c0"
+  },
+  {
+    "number": 47,
+    "name": "山西卫视HD",
+    "epg_id": "54",
+    "url_sha256": "2f95f4aaf9a01f105a9303b61f13b7416e28f11f4e8225b2778e25ed827637fe",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "1378ed969b54b51b4ae5c54eb427d81d764b6f345c4d0bf7640c48c6a7285d04"
+  },
+  {
+    "number": 48,
+    "name": "陕西卫视HD",
+    "epg_id": "55",
+    "url_sha256": "e2ff300749a09eb48b57176e54d4e57defef23caa680f6314e40fafd4b082216",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "0831896a60122a05da07de8890116d1fab3b66c73559ffedeb479ba824918144"
+  },
+  {
+    "number": 49,
+    "name": "甘肃卫视HD",
+    "epg_id": "42",
+    "url_sha256": "a97cb9d169582dac82c0b74c4a130eb937a8cad48cc2693fde0c348a0cbc8c5a",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "3efe2153108becefa8780c838d1d97f6ee0c9d4993fa4c83a8b6fa5553c21205"
+  },
+  {
+    "number": 50,
+    "name": "青海卫视HD",
+    "epg_id": "59",
+    "url_sha256": "532c15dbcf505b664f85bacaa0c9cc2b6d7f60743bc0fb0c720a2f6510960015",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "4:5",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 55
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "b0049550942063c3e3045b8ed5b3c6592884370349e3462b586045bb3feac6e4"
+  },
+  {
+    "number": 51,
+    "name": "云南卫视HD",
+    "epg_id": "58",
+    "url_sha256": "ae760a61d57f7f3036e1b4deae872f7ea5f64dd44a7667856e9e30e3f6c8e5bb",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "0b3c7dcb21666427d1bc1be74eb378ac9f5b6eceb8596913cf81e0652c3a2898"
+  },
+  {
+    "number": 52,
+    "name": "广西卫视HD",
+    "epg_id": "43",
+    "url_sha256": "0f822fee18b53fc8d3b2a83a2910b8e62b538d97fa4106c6ee97cc12ecbfd3a4",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "64ed5feda548ff25772bedb7b7163d0a607cb0f54ad844d2eb4746cc6b5b4666"
+  },
+  {
+    "number": 53,
+    "name": "贵州卫视HD",
+    "epg_id": "44",
+    "url_sha256": "56b0b6d97b003fdebe32e9ed383c51c99270a3b224a18de1eb408f5dd8c1d3c5",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "440ce1f56e19a5151b93d5f591758fd8260563652131ad47c4a94113ef426b56"
+  },
+  {
+    "number": 54,
+    "name": "宁夏卫视HD",
+    "epg_id": "53",
+    "url_sha256": "3fb9d5ae4d8e88802427eaedcbb26366107f5418e39d7c237843905c55be78ab",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "4ef68ee72f374e4a69f44b918a25eafdac95f3fae6af5cfb5512e69c11029aee"
+  },
+  {
+    "number": 55,
+    "name": "新疆卫视HD",
+    "epg_id": "57",
+    "url_sha256": "d10022653c8bcb8c31b921272dbe2eee3975183bfb6bf10542393db87cb505b0",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "2488239033b9043485c1b53168145e753ad3138b755b1e93b5f5319e670b1ea4"
+  },
+  {
+    "number": 56,
+    "name": "西藏卫视HD",
+    "epg_id": "71",
+    "url_sha256": "ecf2d85ec5d35298428d581f17cbed42c5f42e78a1fb835a0441236475be73e1",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "7e01fc8ea72fc2872337e3bc8bdbae22717ffc8f528387759512b58064f2652d"
+  },
+  {
+    "number": 57,
+    "name": "吉林卫视HD",
+    "epg_id": "51",
+    "url_sha256": "b806cfd12b3603326b01f26f5aff558406691a5654f69a8e4b0f11708408e23f",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "76a4d9a17ea2bcd3181abeb29afe58461cbafbaed8a04af08f8f6114d9418769"
+  },
+  {
+    "number": 58,
+    "name": "海南卫视HD",
+    "epg_id": "37",
+    "url_sha256": "ac950394c53ca7fe10b609bd343dffb1fd6c435380da4bd6e0aeccda6589074f",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "7fd45b9c5a7aca8e02427f81d7b006ea9c08f29ea18c3ff5b89957fc1a3ade7e"
+  },
+  {
+    "number": 59,
+    "name": "兵团卫视HD",
+    "epg_id": "61",
+    "url_sha256": "1256598ba0ceee827ff0c5ddb1b6d1efa946d33f36dad04a06d20dc89ccd56be",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 50
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "1e7e4bcbd57e5ccdedc6ee19b89b3cc02acc79f9a09cca6860679339baf551e9"
+  },
+  {
+    "number": 60,
+    "name": "三沙卫视HD",
+    "epg_id": "72",
+    "url_sha256": "ea87e89bf5f96b418d6c3da37fb378775cf943385d6b18135ad7a162119d9800",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "c3f1907e9afae67460ddaca75e56f24c1aaf2194ff7d6f463da2b9762bb15f90"
+  },
+  {
+    "number": 61,
+    "name": "北京卫视4K",
+    "epg_id": "30",
+    "url_sha256": "99792ebea78d6c9f5d772a9a8c2e9f17e6defc937ba647833d914c534284beb3",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 95
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "0481de5c3706fe61b8c0109484d0c7bad52bbb0f0e696db410726869aee121ec"
+  },
+  {
+    "number": 62,
+    "name": "江苏卫视4K",
+    "epg_id": "29",
+    "url_sha256": "c26db9e867961ced82c59c7a43b8d781e940290b8a271443062c23b27f423d1b",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2160,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 104
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "24c050b4f40fb9db2d51daf1a175e88700a0a3da13302897e38433a36b60367f"
+  },
+  {
+    "number": 63,
+    "name": "浙江卫视4K",
+    "epg_id": "28",
+    "url_sha256": "b232b249d5046d60c1de0d83d7b5b1611b364bed32806324972d9d81a45ce22e",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 97
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "fa774b8ae8af5a1312067d38d7a29b82da0233f6294857cc813ed7f4cdc6b13c"
+  },
+  {
+    "number": 64,
+    "name": "湖南卫视4K",
+    "epg_id": "27",
+    "url_sha256": "a3449ce48d327ff56bd5c29dc4d520c251aac5c10ae4c88d2eeacbff74714f2c",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 95
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "afc9a606ddc4d40f6f9d7e898d36ff70cdb683100f52789d369aa13ccc14edbd"
+  },
+  {
+    "number": 65,
+    "name": "山东卫视4K",
+    "epg_id": "38",
+    "url_sha256": "4c56b418fb605692e959151fe08ef99ef401060392a5e824b79350cfdfcd38b8",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 95
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "c0b03bca8a1707be03442b6253ce4438ba1e88957a4e9443a5a542ba39486bd1"
+  },
+  {
+    "number": 66,
+    "name": "广东卫视4K",
+    "epg_id": "33",
+    "url_sha256": "9d5aa20edc72635faf51bc234752866ed1f804eb0a6137cbb2839768919b1903",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 95
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "44fffa4d7524052884d124834e8ff9b729e1859d3b03364675b26f4b1c21e69d"
+  },
+  {
+    "number": 67,
+    "name": "深圳卫视4K",
+    "epg_id": "34",
+    "url_sha256": "bb29c6798b5324ee9fcb9a7b4a3a3d93b3d73eb63757dcb281102fe772135e30",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2160,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 103
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "bf67e1d36674b3ae01fdee3e99bda97117020bbaf46396ed8599019352be171d"
+  },
+  {
+    "number": 68,
+    "name": "四川卫视4K",
+    "epg_id": "56",
+    "url_sha256": "51de51ab71250248d0f590bf10b99112395722f7f1554a8a3d6b0aa123fbc5f0",
+    "status": "ok",
+    "video": {
+      "codec_name": "hevc",
+      "profile": "Main 10",
+      "codec_type": "video",
+      "width": 3840,
+      "height": 2160,
+      "coded_width": 3840,
+      "coded_height": 2176,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p10le",
+      "level": 153,
+      "color_range": "tv",
+      "color_space": "bt2020nc",
+      "color_transfer": "arib-std-b67",
+      "color_primaries": "bt2020",
+      "avg_frame_rate": "50/1",
+      "extradata_size": 97
+    },
+    "audio": [
+      "ac3"
+    ],
+    "direct_url_sha256": "47995606172594171c3c6aadc8da8d924359da8cdd837f48ded25c8493547336"
+  },
+  {
+    "number": 69,
+    "name": "财富天下HD",
+    "epg_id": "1712",
+    "url_sha256": "9618f545bd60f8fe4b0fc6964609bd5274d1f13e74e7effcd887a92c6067dbcc",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "7a72d204da493263631c41d5413138cdcb8d7986a007104be5ca2fcae9b0882c"
+  },
+  {
+    "number": 70,
+    "name": "中国教育-1HD",
+    "epg_id": "73",
+    "url_sha256": "262b70ff65666b5e4ebe4a2ba0f949a40c35c69fa7fb52a005c0bf0403df62e0",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "5b31ef5d0f1d599a26fceb077ac2663f5f689180296653491c819c72666e2122"
+  },
+  {
+    "number": 71,
+    "name": "金鹰纪实HD",
+    "epg_id": "1324",
+    "url_sha256": "da139c9566ead937c1bc44f2c6de49f54eef8a0cc9d348a55ee3e52323b0a6f2",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "42d7f2e3987b501ba73199a7964b30332a4cd25778578c25de4be40afd4d1e59"
+  },
+  {
+    "number": 72,
+    "name": "中国教育-4HD",
+    "epg_id": "1860",
+    "url_sha256": "cbc47cd7976850cfc5c01d5abce3912499102299845d904863c2ed3ede02cbeb",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "a828df4d141d97c467d48d48fb0204cffcd67fd84ea4bd50bc40a7d60db21579"
+  },
+  {
+    "number": 73,
+    "name": "金鹰卡通HD",
+    "epg_id": "69",
+    "url_sha256": "f089826b37cb9856415dbade77986b01040f9280caa4aa1bbda242e5a1889eeb",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 52
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "45ab179db2ac88a2ded3f30910773513871e3863d41ff71050548628902d4212"
+  },
+  {
+    "number": 74,
+    "name": "卡酷少儿HD",
+    "epg_id": "67",
+    "url_sha256": "e0588ae841620e696edef8a0e0c34086ee028ead0d4b382dcce223e36278e284",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "e32ce6c1f40a6239766746633d7aaeba32974436d0b5bd1da1646fc629a1f640"
+  },
+  {
+    "number": 75,
+    "name": "CHC家庭影院HD",
+    "epg_id": "1644",
+    "url_sha256": "b1be6569e9b7a0fcd63b28b555a1abf13a4f6f8a79844b1916e1567bdef4726f",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "6a4fdcfd8522ce4decf415563296d9d376ead138aa85bf4bb86dec25365ffbab"
+  },
+  {
+    "number": 76,
+    "name": "CHC动作电影HD",
+    "epg_id": "1643",
+    "url_sha256": "d7a93aac24032a4593d238a419b36d6a667d684be185e1d6681b4c967c191c0c",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "55b56fba47ec6d08a7da1d9c3839776d0ce0e22b2732970dcfae52c938807824"
+  },
+  {
+    "number": 77,
+    "name": "CHC影迷电影HD",
+    "epg_id": "1969",
+    "url_sha256": "a174ee553626193ea8757fed36b0a0093caef0b619ddfbfa09e99613aebcbd5c",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "2ddfe3a8fe68c92446fbc4c13e57119bbd810dd6823dd912c113a5e07620050f"
+  },
+  {
+    "number": 78,
+    "name": "风云足球HD",
+    "epg_id": "1424",
+    "url_sha256": "083e19a7da288a275d2758b4c50f2c2d51ba0895b0aced7df50bbc74724a3d0c",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "41da15370adfba564a1e2bab4e92885b7c3c40901eabcb2ea062ae3bc5ba752f"
+  },
+  {
+    "number": 79,
+    "name": "央视台球HD",
+    "epg_id": "1673",
+    "url_sha256": "4d84edc49fa9b8335461c9751f1ac9639ae4983b9cbb55d95374112551aaa4ae",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "cf84a5c79d927138970637c183b8a05b8b9e2435d80a8392264fad2c104b18e1"
+  },
+  {
+    "number": 80,
+    "name": "兵器科技HD",
+    "epg_id": "1652",
+    "url_sha256": "d64a8fb382e4e911bbbcc2786d792151dc5ad05c7a12a91f8186819b3b65d896",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "a118a9249d8d2bb271603a621c96be442ae1402cd958ab3adb723f828ad08d2e"
+  },
+  {
+    "number": 81,
+    "name": "世界地理HD",
+    "epg_id": "1649",
+    "url_sha256": "60fd5ffd8d5a0ee37d52df6e5a5325fbefd9ae19d537f816a2898f358b05b9fe",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "595d06ea703314d34d40edd262d60a2d0082d6aa29a1c456a3a356607339971a"
+  },
+  {
+    "number": 82,
+    "name": "女性时尚HD",
+    "epg_id": "1653",
+    "url_sha256": "4031c19e0a9777e6be74d762640fa10b6c81d9e2ea94a7e0e4827a2113c21006",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "669db2799fae74ecdc97a7cf8224d5d4574c61de9cfa4854972bf9c2ec36663a"
+  },
+  {
+    "number": 83,
+    "name": "高尔夫网球HD",
+    "epg_id": "1657",
+    "url_sha256": "a38b927c30bc317467d0f93b852df9cd974c9f5557a6cfca0542b2c10dad03a8",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "633e8cbb3eefd6708c839e81ab515b58c56970da05fe6bf58e671218aeb182ac"
+  },
+  {
+    "number": 84,
+    "name": "怀旧剧场HD",
+    "epg_id": "1651",
+    "url_sha256": "53ad35520bbdd84ed6639a77995bd8c750bd612e8c5696f84bb4fab5dfa3b034",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "541e9984b2a6d4d9a507af7b42c4d498df495269fe0e696363aa50826d27e72d"
+  },
+  {
+    "number": 85,
+    "name": "风云剧场HD",
+    "epg_id": "1648",
+    "url_sha256": "36252813a3314f913590ec0ac216f652c63089415fa5d9353c7cc453c711f05d",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "5660971ec98c739cc0b83bf07a47b3f78d17ccae57fe8a2830b51387145ab368"
+  },
+  {
+    "number": 86,
+    "name": "第一剧场HD",
+    "epg_id": "1647",
+    "url_sha256": "2d8fb2dcae29c022b06347decd078145a6891b2646ffefde478d6332a069c81e",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "438d83d267bafaa20e0d5f3b4f5391c4e268166beaa0fb16aebb299a761cf98f"
+  },
+  {
+    "number": 87,
+    "name": "风云音乐HD",
+    "epg_id": "1646",
+    "url_sha256": "42b80f8160beb76113349c9878ceeed8685f81ad47aaafc739a4294fec43e183",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "ea053db29f484f140685974ca3b6289a235dbc450332813651b3ad67d0e76653"
+  },
+  {
+    "number": 88,
+    "name": "央视文化精品HD",
+    "epg_id": "1658",
+    "url_sha256": "3628ab4b24fdb3c8c545a67a1fa19027ef2cbaaad3107bdbf5faeebb8e4d6496",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "7434a71f30824792b367c17783e7cbdb3855e757b435204245e8730ef2b70577"
+  },
+  {
+    "number": 89,
+    "name": "早期教育HD",
+    "epg_id": "1670",
+    "url_sha256": "53681d0c098a4e1e05b7c4c5a6e79ca53058154fc6031554f436f6f3da86599d",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "c9e5640e5852e949a66a1491f1f81c0633e44fec869c8471738ecd855d05da77"
+  },
+  {
+    "number": 90,
+    "name": "快乐垂钓HD",
+    "epg_id": "1684",
+    "url_sha256": "1ab1aded6826c6b3ccb55d73705dbed7aaea599b48262ee94f1e7d13cbe0da65",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 51
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "3f936a5f5cb733b599da88b4504872da78da4bc0722f77516486a6270b6ea7fa"
+  },
+  {
+    "number": 91,
+    "name": "导视",
+    "epg_id": "",
+    "url_sha256": "60378a54cfc1936843c1fb74ba1117484a38baaf9f9e9ea94d50403a5c8991bd",
+    "status": "ok",
+    "video": {
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "sample_aspect_ratio": "1:1",
+      "pix_fmt": "yuv420p",
+      "level": 51,
+      "avg_frame_rate": "25/1",
+      "extradata_size": 53
+    },
+    "audio": [
+      "mp2"
+    ],
+    "direct_url_sha256": "9ecb4859cc64fab1a43fbbdd919dc4677663e6741461220cfd51015e3239a0e0"
+  }
+]

@@ -24,7 +24,7 @@ class TvPerformance {
         ? ''
         : ' source_set_ms=${frame.sourceSetMs} first_load_ms=${frame.firstLoadMs ?? 'na'}'
               ' decoder_init_ms=${frame.decoderInitMs ?? 'na'} ready_ms=${frame.readyMs ?? 'na'}'
-              ' native_first_frame_ms=${frame.firstFrameMs} dispatch_ms=${total - frame.firstFrameMs}'
+              ' native_first_frame_ms=${frame.firstFrameMs} dispatch_ms=${frame.frameDispatchMs ?? total - frame.firstFrameMs}'
               ' player_reused=${frame.reusedPlayer} surface_reused=${frame.reusedSurface}';
     final startup = _startup;
     if (startup != null) {

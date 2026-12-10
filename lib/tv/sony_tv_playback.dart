@@ -12,9 +12,20 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
   }
 
   static const _channel = MethodChannel('easyiptv/sony-tv-player');
+  static const _hlsStartupSource = String.fromEnvironment(
+    'sonyHlsStartupSource',
+  );
+  static const _hlsStartupCodecs = String.fromEnvironment(
+    'sonyHlsStartupCodecs',
+  );
   final void Function(SonyTvFirstFrame frame) onFirstFrame;
+  final _liveVideoSizes = <Uri, Size>{};
+  Uri? _liveUri;
   int? _request;
   bool _isSeekable = false;
+  double? _aspectRatio;
+  static const _defaultSize = Size(1920, 1080);
+  Size _sourceSize = _defaultSize;
 
   bool get isSeekable => _isSeekable;
 
@@ -23,24 +34,53 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
     Uri uri, {
     String? userAgent,
     required bool catchup,
+    int? channelSerial,
+    double? aspectRatio,
   }) {
     _request = request;
     _isSeekable = false;
-    value = const VideoPlayerValue.uninitialized();
+    _liveUri = catchup ? null : uri;
+    _aspectRatio = aspectRatio;
+    _sourceSize = _liveVideoSizes[_liveUri] ?? _defaultSize;
+    value = const VideoPlayerValue.uninitialized().copyWith(
+      size: _displaySize,
+    );
     return _channel.invokeMethod<void>('tune', {
       'request': request,
       'uri': uri.toString(),
       'userAgent': userAgent,
       'catchup': catchup,
+      if (channelSerial != null) 'channelSerial': channelSerial,
+      if (aspectRatio != null) 'aspectRatio': aspectRatio,
       'defaultBufferForBenchmark': const bool.fromEnvironment(
         'sonyPlaybackBaseline',
       ),
       'sampleBuffers': const bool.fromEnvironment('sonyPlaybackSamples'),
+      if (const bool.fromEnvironment('sonyStartupTrace')) 'traceStartup': true,
+      if (_hlsStartupSource.isNotEmpty && _hlsStartupCodecs.isNotEmpty) ...{
+        'hlsStartupSource': _hlsStartupSource,
+        'hlsStartupCodecs': _hlsStartupCodecs,
+      },
     });
   }
 
   Future<void> pause() => _channel.invokeMethod<void>('pause');
   Future<void> play() => _channel.invokeMethod<void>('play');
+
+  Size get _displaySize => _aspectRatio == null
+      ? _sourceSize
+      : Size(_sourceSize.height * _aspectRatio!, _sourceSize.height);
+
+  Future<void> setAspectRatio(double? ratio) async {
+    final request = _request;
+    if (request == null || _aspectRatio == ratio) return;
+    _aspectRatio = ratio;
+    value = value.copyWith(size: _displaySize, isInitialized: false);
+    await _channel.invokeMethod<void>('setAspectRatio', {
+      'request': request,
+      'aspectRatio': ratio,
+    });
+  }
 
   Future<void> seekTo(Duration position) => _channel.invokeMethod<void>(
     'seekTo',
@@ -49,6 +89,7 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
 
   Future<void> stop() {
     _request = null;
+    _liveUri = null;
     _isSeekable = false;
     value = const VideoPlayerValue.uninitialized();
     return _channel.invokeMethod<void>('stop');
@@ -67,20 +108,35 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
           firstLoadMs: event['firstLoadMs'] as int?,
           decoderInitMs: event['decoderInitMs'] as int?,
           firstFrameMs: event['firstFrameMs'] as int,
+          frameDispatchMs: event['frameDispatchMs'] as int?,
           reusedPlayer: event['reusedPlayer'] == true,
           reusedSurface: event['reusedSurface'] == true,
         ),
       );
     } else if (call.method == 'state') {
       _isSeekable = event['seekable'] == true;
+      final size = Size(
+        (event['width'] as num).toDouble(),
+        (event['height'] as num).toDouble(),
+      );
+      if (!size.isEmpty) _sourceSize = size;
+      final initialized = event['initialized'] == true &&
+          event['aspectRatio'] == _aspectRatio;
+      final uri = _liveUri;
+      if (initialized &&
+          uri != null &&
+          !size.isEmpty &&
+          _liveVideoSizes[uri] != size) {
+        _liveVideoSizes[uri] = size;
+        if (_liveVideoSizes.length > 128) {
+          _liveVideoSizes.remove(_liveVideoSizes.keys.first);
+        }
+      }
       value = VideoPlayerValue(
         duration: Duration(milliseconds: event['durationMs'] as int? ?? 0),
-        size: Size(
-          (event['width'] as num).toDouble(),
-          (event['height'] as num).toDouble(),
-        ),
+        size: _displaySize,
         position: Duration(milliseconds: event['positionMs'] as int),
-        isInitialized: event['initialized'] == true,
+        isInitialized: initialized,
         isPlaying: event['playing'] == true,
         isBuffering: event['buffering'] == true,
         isCompleted: event['completed'] == true,
@@ -104,6 +160,7 @@ class SonyTvFirstFrame {
     this.firstLoadMs,
     this.decoderInitMs,
     required this.firstFrameMs,
+    this.frameDispatchMs,
     required this.reusedPlayer,
     required this.reusedSurface,
   });
@@ -113,6 +170,7 @@ class SonyTvFirstFrame {
   final int? firstLoadMs;
   final int? decoderInitMs;
   final int firstFrameMs;
+  final int? frameDispatchMs;
   final bool reusedPlayer;
   final bool reusedSurface;
 }

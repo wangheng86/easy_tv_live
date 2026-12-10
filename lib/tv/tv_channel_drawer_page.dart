@@ -24,10 +24,12 @@ class TVChannelDrawerPage extends StatefulWidget {
   final Map<int, int> channelCursors;
   final Function(Channel? newChannel)? onTapChannel;
   final bool Function(Channel channel, EpgData programme)? onPlayCatchup;
+  final void Function(Channel channel, ChannelAspectRatio mode)? onAspectRatioChanged;
   final EpgData? catchupProgramme;
   final ValueListenable<VideoPlayerValue>? playerController;
   final bool isPlaying;
   final VoidCallback? onInteraction;
+  final VoidCallback? onDismissed;
 
   const TVChannelDrawerPage({
     super.key,
@@ -35,10 +37,12 @@ class TVChannelDrawerPage extends StatefulWidget {
     this.channelListModel,
     this.onTapChannel,
     this.onPlayCatchup,
+    this.onAspectRatioChanged,
     this.catchupProgramme,
     this.playerController,
     this.isPlaying = false,
     this.onInteraction,
+    this.onDismissed,
   });
 
   static const _epgWidth = 280.0;
@@ -61,6 +65,7 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
   static const _channelNameSize = 17.0;
   static const _channelNumberSize = 15.0;
   static const _badgeSize = 13.0;
+  static const _aspectOptionsHeight = 46.0;
   static const _channelCopies = 33;
   static final _localLogos = Expando<Future<Set<String>>>();
   static const _programmeTimeStyle = TextStyle(fontSize: 13, height: 1.2);
@@ -87,6 +92,8 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
 
   final _focusNode = FocusNode();
   FocusColumn _currentFocusColumn = FocusColumn.channel;
+  LocalHistoryEntry? _aspectMenu;
+  int _aspectOption = 0;
 
   List<PlayModel> get _groups => widget.channelListModel?.playList ?? const [];
   List<Channel> get _channels => _groupIndex < _groups.length ? _groups[_groupIndex].channel ?? const [] : const [];
@@ -215,6 +222,7 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
   void didUpdateWidget(covariant TVChannelDrawerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.channelListModel == widget.channelListModel) return;
+    _aspectMenu?.remove();
     _groupIndex = widget.channelListModel?.playGroupIndex ?? 0;
     _channelIndex = _restoreChannelCursor();
     _channelRowIndex = _middleChannelRow;
@@ -232,12 +240,19 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
 
   @override
   void dispose() {
+    final menu = _aspectMenu;
+    _aspectMenu = null;
+    menu?.remove();
     _clockTimer?.cancel();
     _clock.dispose();
     _scrollController.dispose();
     _scrollChannelController.dispose();
     _epgScrollController.dispose();
     _focusNode.dispose();
+    final onDismissed = widget.onDismissed;
+    if (onDismissed != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onDismissed());
+    }
     super.dispose();
   }
 
@@ -265,6 +280,16 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
 
   void _handleKeyEvent(KeyEvent event) {
     final key = event.logicalKey;
+    if (_aspectMenu != null) {
+      _handleAspectMenu(event);
+      return;
+    }
+    if (key == LogicalKeyboardKey.contextMenu) {
+      if (event is KeyUpEvent && _currentFocusColumn == FocusColumn.channel) {
+        _openAspectMenu();
+      }
+      return;
+    }
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
       if (event is KeyUpEvent) _confirmSelection();
       return;
@@ -283,6 +308,93 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
       case FocusColumn.epg:
         _handleEpgKey(key);
     }
+  }
+
+  void _openAspectMenu() {
+    final channel = _highlightedChannel;
+    final route = ModalRoute.of(context);
+    if (channel == null || route == null || widget.onAspectRatioChanged == null) return;
+    final selected = context.read<ThemeProvider>().channelAspectRatio(channel);
+    final entry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        if (mounted && _aspectMenu != null) setState(() => _aspectMenu = null);
+      },
+    );
+    setState(() {
+      _aspectOption = selected.index;
+      _aspectMenu = entry;
+    });
+    route.addLocalHistoryEntry(entry);
+  }
+
+  void _handleAspectMenu(KeyEvent event) {
+    final key = event.logicalKey;
+    if (event is KeyUpEvent) {
+      if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+        _selectAspectRatio(ChannelAspectRatio.values[_aspectOption]);
+      } else if (key == LogicalKeyboardKey.contextMenu) {
+        _aspectMenu?.remove();
+      }
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
+    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack) {
+      _aspectMenu?.remove();
+    } else if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
+      final delta = key == LogicalKeyboardKey.arrowLeft ? -1 : 1;
+      setState(() => _aspectOption = (_aspectOption + delta) % ChannelAspectRatio.values.length);
+    }
+  }
+
+  void _selectAspectRatio(ChannelAspectRatio mode) {
+    final channel = _highlightedChannel;
+    _aspectMenu?.remove();
+    if (channel == null) return;
+    context.read<ThemeProvider>().setChannelAspectRatio(channel, mode);
+    widget.onAspectRatioChanged?.call(channel, mode);
+  }
+
+  Widget _buildAspectOptions(Channel channel) {
+    final selected = context.read<ThemeProvider>().channelAspectRatio(channel);
+    return Container(
+      height: _aspectOptionsHeight,
+      margin: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.all(4),
+      color: TvPanelStyle.raised,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final mode in ChannelAspectRatio.values)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: selected == mode,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _selectAspectRatio(mode),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    color: mode.index == _aspectOption
+                        ? _focusFill
+                        : selected == mode ? TvPanelStyle.selected : null,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        mode.label,
+                        style: TextStyle(
+                          fontSize: _badgeSize,
+                          color: mode.index == _aspectOption ? _focusText : Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   void _confirmSelection() {
@@ -466,20 +578,29 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
     final playingRow = _playingChannelRow;
     final channels = _channels;
     final count = channels.length;
+    final expandedRow = _aspectMenu == null ? null : _channelRowIndex;
     return _buildCenteredList(
       controller: _scrollChannelController,
-      itemBuilder: (context, rowIndex) => _buildChannelItem(
-        rowIndex,
-        channels[rowIndex % count],
-        isSelected: rowIndex == playingRow,
-        logos: logos,
-        localLogos: localLogos,
-      ),
+      expandedRow: expandedRow,
+      itemBuilder: (context, rowIndex) {
+        final channel = channels[rowIndex % count];
+        final row = _buildChannelItem(rowIndex, channel,
+            isSelected: rowIndex == playingRow, logos: logos, localLogos: localLogos);
+        if (rowIndex != expandedRow) return row;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: _rowHeight, child: row),
+            _buildAspectOptions(channel),
+          ],
+        );
+      },
       itemCount: count > 1 ? count * _channelCopies : count,
     );
   }
 
-  Widget _buildCenteredList({required ScrollController controller, required int itemCount, required IndexedWidgetBuilder itemBuilder}) {
+  Widget _buildCenteredList({required ScrollController controller, required int itemCount,
+      required IndexedWidgetBuilder itemBuilder, int? expandedRow}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final rowHeight = _rowHeight;
@@ -487,7 +608,9 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
         return ListView.builder(
           padding: EdgeInsets.symmetric(vertical: inset),
           cacheExtent: rowHeight,
-          itemExtent: rowHeight,
+          itemExtent: expandedRow == null ? rowHeight : null,
+          itemExtentBuilder: expandedRow == null ? null : (index, _) =>
+              rowHeight + (index == expandedRow ? _aspectOptionsHeight : 0),
           controller: controller,
           physics: const ClampingScrollPhysics(),
           itemCount: itemCount,
