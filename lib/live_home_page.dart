@@ -16,6 +16,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'channel_drawer_page.dart';
 import 'entity/play_channel_list_model.dart';
+import 'entity/sub_scribe_model.dart';
 import 'generated/l10n.dart';
 import 'mobile_video_widget.dart';
 import 'table_video_widget.dart';
@@ -424,27 +425,52 @@ class _LiveHomePageState extends State<LiveHomePage> {
     }
   }
 
+  String? _programmeGuideUrl(PlayChannelListModel? model) {
+    final url = model?.epgUrl?.trim();
+    return model?.type == PlayListType.m3u && url != null && url.isNotEmpty ? url : null;
+  }
+
   void _loadProgrammeGuide(PlayChannelListModel? model) {
-    final url = model?.epgUrl;
-    if (model?.type == PlayListType.m3u && url != null && url.isNotEmpty) {
+    final url = _programmeGuideUrl(model);
+    if (url != null) {
       EpgUtil.loadEPGXML(url, defer: EnvUtil.isTV());
     } else {
       EpgUtil.resetEPGXML();
     }
   }
 
-  void _applyRefreshedPlaylist(PlayChannelListModel model) {
-    final sources = _currentChannel?.urls;
-    if (sources == null || sources.isEmpty) return;
-    final playingUrl = sources[_sourceIndex < sources.length ? _sourceIndex : 0];
+  Future<SubscriptionRefreshResult> _refreshSubscription() async {
+    final request = ++_playlistRequest;
+    final model = await M3uUtil.getDefaultM3uData(forceRefresh: true);
+    if (!mounted || request != _playlistRequest || model == null) {
+      return SubscriptionRefreshResult.failed;
+    }
+    _applyRefreshedPlaylist(model, allowRetune: true);
+    final url = _programmeGuideUrl(model);
+    if (url == null) return SubscriptionRefreshResult.playlistOnly;
+    final refreshed = await EpgUtil.refreshEPGXML(url);
+    return refreshed ? SubscriptionRefreshResult.refreshed : SubscriptionRefreshResult.guideFailed;
+  }
+
+  void _applyRefreshedPlaylist(PlayChannelListModel model, {bool allowRetune = false}) {
+    final current = _currentChannel;
+    final sources = current?.urls;
+    final playingUrl = sources == null || sources.isEmpty ? null : sources[_sourceIndex < sources.length ? _sourceIndex : 0];
     final candidates = model.playList!.expand((group) => group.channel ?? const <Channel>[]);
     final matching = candidates.where((channel) => channel.urls?.contains(playingUrl) ?? false);
-    final replacement = matching.where((channel) => channel.title == _currentChannel?.title).firstOrNull ?? matching.firstOrNull;
-    // Keep an active stream that has disappeared from the new list until the next load.
-    if (replacement == null) return;
+    final replacement = matching.where((channel) => channel.title == current?.title).firstOrNull ?? matching.firstOrNull;
+    // Automatic updates leave an active stream alone if it has disappeared.
+    if (replacement == null && !allowRetune) return;
 
     _loadProgrammeGuide(model);
     M3uUtil.activatePlaylist(model);
+    if (playingUrl == null || replacement == null) {
+      final playable = candidates.where((channel) => channel.urls?.isNotEmpty ?? false);
+      _channelListModel = model;
+      _onTapChannel(playable.where((channel) => channel.title == current?.title).firstOrNull ?? playable.first);
+      return;
+    }
+
     setState(() {
       _channelListModel = model;
       _selectChannel(replacement, sourceIndex: replacement.urls!.indexOf(playingUrl));
@@ -480,6 +506,7 @@ class _LiveHomePageState extends State<LiveHomePage> {
               ) ?? aspectRatio
             : aspectRatio,
         onChangeSubSource: _parseData,
+        onRefreshSubscription: _refreshSubscription,
       );
     }
     return Material(

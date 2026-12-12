@@ -33,6 +33,7 @@ class M3uUtil {
 
   static Future<PlayChannelListModel?> getDefaultM3uData({
     ValueChanged<PlayChannelListModel>? onRefresh,
+    bool forceRefresh = false,
   }) async {
     final request = ++_loadRequest;
     _networkRequest?.cancel();
@@ -45,12 +46,9 @@ class M3uUtil {
 
     PlayChannelListModel? playlist;
     if (selected.local == true) {
-      final file = File(link);
-      if (await file.exists()) {
-        playlist = await _parsePlaylist(await file.readAsString(), url);
-      } else {
-        EasyLoading.showToast(S.current.noFile);
-      }
+      playlist = await _readLocalPlaylist(link, url, showFeedback: !forceRefresh);
+    } else if (forceRefresh) {
+      playlist = (await _downloadPlaylist(url, network, forceRefresh: true))?.playlist;
     } else if (EnvUtil.isTV()) {
       final cached = await _disk.read(url);
       final raw = cached == null ? null : utf8.decode(cached.bytes, allowMalformed: true);
@@ -69,6 +67,11 @@ class M3uUtil {
         await SpUtil.putString('m3u_cache', raw);
       }
     }
+    if (forceRefresh) {
+      if (playlist == null) return null;
+      final current = _selectedSource(await getLocalData());
+      if (current.link != link || current.local != selected.local) return null;
+    }
     if (request != _loadRequest) return null;
     currentPlayChannelLink = link;
     activatePlaylist(playlist);
@@ -86,11 +89,29 @@ class M3uUtil {
     );
   }
 
-  static Future<({String raw, PlayChannelListModel playlist})?> _downloadPlaylist(String url, CancelToken request) async {
+  static Future<PlayChannelListModel?> _readLocalPlaylist(String path, String url, {required bool showFeedback}) async {
     try {
-      final raw = await HttpUtil().getRequest<String>(url, isShowLoading: false, cancelToken: request);
+      return await _parsePlaylist(await File(path).readAsString(), url, showFeedback: showFeedback);
+    } on FileSystemException {
+      if (showFeedback) EasyLoading.showToast(S.current.noFile);
+      return null;
+    }
+  }
+
+  static Future<({String raw, PlayChannelListModel playlist})?> _downloadPlaylist(
+    String url,
+    CancelToken request, {
+    bool forceRefresh = false,
+  }) async {
+    try {
+      final raw = await HttpUtil().getRequest<String>(
+        url,
+        isShowLoading: false,
+        cancelToken: request,
+        options: forceRefresh ? Options(headers: {HttpHeaders.cacheControlHeader: 'no-cache'}) : null,
+      );
       if (raw == null || request.isCancelled) return null;
-      final playlist = await _parsePlaylist(raw, url);
+      final playlist = await _parsePlaylist(raw, url, showFeedback: !forceRefresh);
       if (playlist == null || request.isCancelled) return null;
       await _disk.write(url, utf8.encode(raw));
       TvPerformance.cacheSource('playlist', fromDisk: false);
@@ -115,10 +136,10 @@ class M3uUtil {
     if (request == _loadRequest && selected.link == link) onRefresh(update.playlist);
   }
 
-  static Future<PlayChannelListModel?> _parsePlaylist(String raw, String url) async {
+  static Future<PlayChannelListModel?> _parsePlaylist(String raw, String url, {bool showFeedback = true}) async {
     try {
       final ua = Uri.tryParse(url)?.queryParameters['ua'] ?? '';
-      final model = await _parseM3u(raw, ua, url);
+      final model = await _parseM3u(raw, ua, url, showFeedback: showFeedback);
       var serial = 1;
       final groups = model.playList!;
       for (var group = 0; group < groups.length; group++) {
@@ -177,9 +198,15 @@ class M3uUtil {
 
   static final _extinfHeader = RegExp(r'^(?:[^",]|"[^"]*")*,');
   static final _extinfAttribute = RegExp(r'([\w-]+)\s*=\s*(?:"([^"]*)"|([^\s,]+))');
+  static final _epgUrlAttribute = RegExp(r'(?:^|\s)x-tvg-url\s*=\s*(?:"([^"]*)"|(\S+))', caseSensitive: false);
 
   // 解析m3u文件
-  static Future<PlayChannelListModel> _parseM3u(String m3u, String ua, String playlistUrl) async {
+  static Future<PlayChannelListModel> _parseM3u(
+    String m3u,
+    String ua,
+    String playlistUrl, {
+    required bool showFeedback,
+  }) async {
     final lines = m3u.split('\n');
     PlayChannelListModel playListModel = PlayChannelListModel(type: PlayListType.txt, playList: [], uaHint: ua);
     if (m3u.startsWith('#EXTM3U') || m3u.startsWith('#EXTINF')) {
@@ -189,11 +216,8 @@ class M3uUtil {
       for (final rawLine in lines) {
         final line = rawLine.trim();
         if (line.startsWith('#EXTM3U')) {
-          List<String> params = line.replaceAll('"', '').split(' ');
-          final tvgUrl = params.firstWhere((element) => element.startsWith('x-tvg-url'), orElse: () => '');
-          if (tvgUrl.isNotEmpty) {
-            playListModel.epgUrl = tvgUrl.split('=').last;
-          }
+          final epg = _epgUrlAttribute.firstMatch(line);
+          if (epg != null) playListModel.epgUrl = epg[1] ?? epg[2];
         } else if (line.startsWith('#EXTINF:')) {
           channel = null;
           catchupSource = null;
@@ -293,20 +317,23 @@ class M3uUtil {
       }
     }
 
-    if (playListModel.playList!.isEmpty) {
+    if (showFeedback && playListModel.playList!.isEmpty) {
       EasyLoading.showError(S.current.parseError);
     }
-    if (playListModel.uaHint!.isNotEmpty) EasyLoading.showToast('User-Agent=${playListModel.uaHint}');
+    if (showFeedback && playListModel.uaHint!.isNotEmpty) EasyLoading.showToast('User-Agent=${playListModel.uaHint}');
     return playListModel;
   }
 
-  static Future<bool?> openAddSource(BuildContext context) async {
+  static Future<bool?> openAddSource(
+    BuildContext context, {
+    Future<SubscriptionRefreshResult> Function()? onRefreshSubscription,
+  }) async {
     return Navigator.push<bool>(
       context,
       PageRouteBuilder(
         opaque: !EnvUtil.isTV(),
         pageBuilder: (context, animation, secondaryAnimation) {
-          return const TvSettingPage();
+          return TvSettingPage(onRefreshSubscription: onRefreshSubscription);
         },
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final begin = EnvUtil.isTV() ? const Offset(-1, 0) : const Offset(0, -1);

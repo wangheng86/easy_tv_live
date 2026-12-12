@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_tv_live/entity/play_channel_list_model.dart';
+import 'package:easy_tv_live/entity/sub_scribe_model.dart';
 import 'package:easy_tv_live/provider/theme_provider.dart';
 import 'package:easy_tv_live/tv/tv_channel_drawer_page.dart';
 import 'package:easy_tv_live/util/epg_util.dart';
@@ -29,6 +30,7 @@ class TvPage extends StatefulWidget {
   final SonyTvPlayback? sonyPlayback;
   final bool isStarting;
   final GestureTapCallback? onChangeSubSource;
+  final Future<SubscriptionRefreshResult> Function()? onRefreshSubscription;
   final String? toastString;
   final bool isLandscape;
   final bool isPlaying;
@@ -49,6 +51,7 @@ class TvPage extends StatefulWidget {
     this.sonyPlayback,
     this.isStarting = false,
     this.onChangeSubSource,
+    this.onRefreshSubscription,
     this.toastString,
     this.isLandscape = false,
     this.isPlaying = false,
@@ -290,7 +293,7 @@ class _TvPageState extends State<TvPage> {
     _settingsOpen = true;
     _syncChannelKeys();
     _pausePlayback();
-    await M3uUtil.openAddSource(context);
+    await M3uUtil.openAddSource(context, onRefreshSubscription: widget.onRefreshSubscription);
     if (!mounted) return;
     _settingsOpen = false;
     _syncChannelKeys();

@@ -115,6 +115,27 @@ class EpgUtil {
     if (!defer) _startGuideLoad();
   }
 
+  static Future<bool> refreshEPGXML(String url) async {
+    loadEPGXML(url, defer: true);
+    _pendingGuideUrl = null;
+    _guideRequest?.cancel();
+    final request = _guideRequest = CancelToken();
+    final refreshed = await _refreshGuide(
+      _links(url),
+      request,
+      forceRefresh: true,
+    );
+    if (refreshed || request.isCancelled) return refreshed;
+
+    final previous = await _xmlGuide;
+    if (previous == null && !request.isCancelled) {
+      final cached = _loadGuide(url, request, cacheOnly: true);
+      _setGuide(cached);
+      await cached;
+    }
+    return false;
+  }
+
   static void _startGuideLoad() {
     final url = _pendingGuideUrl;
     if (url != null) {
@@ -149,7 +170,11 @@ class EpgUtil {
       .where((link) => link.isNotEmpty)
       .toList();
 
-  static Future<EpgIndex?> _loadGuide(String url, CancelToken request) async {
+  static Future<EpgIndex?> _loadGuide(
+    String url,
+    CancelToken request, {
+    bool cacheOnly = false,
+  }) async {
     final links = _links(url);
     for (final link in links) {
       final cached = await _readCachedIndex(link, request);
@@ -159,6 +184,7 @@ class EpgUtil {
       }
       if (cached == null) continue;
       TvPerformance.cacheSource('epg', fromDisk: true);
+      if (cacheOnly) return cached.index;
       if (cached.index._displayNames == null) {
         // Refresh the old index before showing the guide, keeping it as an
         // offline fallback until the replacement has been downloaded.
@@ -182,7 +208,7 @@ class EpgUtil {
       }
       return cached.index;
     }
-    return _downloadGuide(links, request);
+    return cacheOnly ? null : _downloadGuide(links, request);
   }
 
   static Future<({EpgIndex index, DateTime savedAt})?> _readCachedIndex(
@@ -237,20 +263,26 @@ class EpgUtil {
     return (index: index, savedAt: raw.savedAt);
   }
 
-  static Future<void> _refreshGuide(
+  static Future<bool> _refreshGuide(
     List<String> links,
-    CancelToken request,
-  ) async {
-    if (identical(_refreshingGuide, request)) return;
+    CancelToken request, {
+    bool forceRefresh = false,
+  }) async {
+    if (identical(_refreshingGuide, request)) return false;
     _refreshingGuide = request;
     _lastGuideCheck = DateTime.now();
     try {
-      final updated = await _downloadGuide(links, request);
+      final updated = await _downloadGuide(
+        links,
+        request,
+        forceRefresh: forceRefresh,
+      );
       if (!request.isCancelled && updated != null && updated.hasProgrammes) {
         _setGuide(Future.value(updated));
-      } else {
-        await updated?.close();
+        return true;
       }
+      await updated?.close();
+      return false;
     } finally {
       if (identical(_refreshingGuide, request)) _refreshingGuide = null;
     }
@@ -258,15 +290,21 @@ class EpgUtil {
 
   static Future<EpgIndex?> _downloadGuide(
     List<String> links,
-    CancelToken request,
-  ) async {
+    CancelToken request, {
+    bool forceRefresh = false,
+  }) async {
     EpgIndex? logoOnly;
     for (final link in links) {
       try {
         final response = await HttpUtil().getRequest<List<int>>(
           link,
           isShowLoading: false,
-          options: Options(responseType: ResponseType.bytes),
+          options: Options(
+            responseType: ResponseType.bytes,
+            headers: forceRefresh
+                ? {HttpHeaders.cacheControlHeader: 'no-cache'}
+                : null,
+          ),
           cancelToken: request,
         );
         if (request.isCancelled) return null;

@@ -1,3 +1,5 @@
+enum SubscriptionRefreshResult { failed, playlistOnly, guideFailed, refreshed }
+
 class SubScribeModel {
   SubScribeModel({this.time, this.link, this.selected = false, this.local = false});
 

@@ -233,6 +233,96 @@ https://video.example/ambiguous
   );
 
   test(
+    'manual refresh downloads the same EPG URL again and retains the last valid guide',
+    () async {
+      await cacheDirectory();
+      addTearDown(EpgUtil.resetEPGXML);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final url = 'http://127.0.0.1:${server.port}/guide.xml.gz?type=full';
+      final now = DateTime.now().toUtc();
+      final stop = now.add(const Duration(hours: 1));
+      final stamps = DateFormat('yyyyMMddHHmmss', 'en_US');
+      String xml(String title) => '''
+<tv>
+  <channel id="news"><display-name>新闻频道</display-name></channel>
+  <programme channel="news" start="${stamps.format(now)} +0000"
+    stop="${stamps.format(stop)} +0000"><title>$title</title></programme>
+</tv>''';
+      var response = xml('旧节目');
+      final cacheControls = <String?>[];
+      server.listen((request) async {
+        cacheControls.add(request.headers.value(HttpHeaders.cacheControlHeader));
+        request.response.add(gzip.encode(utf8.encode(response)));
+        await request.response.close();
+      });
+
+      final channel = Channel(id: 'news');
+      await HttpOverrides.runWithHttpOverrides(() async {
+        EpgUtil.loadEPGXML(url);
+        expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '旧节目');
+
+        response = xml('新节目');
+        expect(await EpgUtil.refreshEPGXML(url), isTrue);
+        expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '新节目');
+
+        response = '<tv></tv>';
+        expect(await EpgUtil.refreshEPGXML(url), isFalse);
+        expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '新节目');
+
+        EpgUtil.resetEPGXML();
+        expect(await EpgUtil.refreshEPGXML(url), isFalse);
+        expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '新节目');
+        expect(cacheControls, [null, 'no-cache', 'no-cache', 'no-cache']);
+      }, _LoopbackHttpOverrides());
+    },
+  );
+
+  test(
+    'manual M3U refresh fetches the selected source and keeps the last valid list on failure',
+    () async {
+      await cacheDirectory();
+      await S.load(const Locale('zh', 'CN'));
+      SharedPreferences.setMockInitialValues({});
+      await SpUtil.getInstance();
+
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final url = 'http://127.0.0.1:${server.port}/playlist.m3u';
+      const disk = SourceCache('m3u-v1');
+      const previous = '#EXTM3U\n#EXTINF:-1,旧频道\nhttp://gateway/old';
+      const guide = 'http://gateway/guide.xml.gz?type=full&site=tv';
+      const latest = '#EXTM3U x-tvg-url="$guide"\n#EXTINF:-1,新频道\nhttp://gateway/new';
+      await disk.write(url, utf8.encode(previous));
+      await M3uUtil.saveLocalData([SubScribeModel(link: url, selected: true)]);
+
+      final requests = <String?>[];
+      var response = latest;
+      server.listen((request) async {
+        requests.add(request.headers.value(HttpHeaders.cacheControlHeader));
+        request.response
+          ..headers.contentType = ContentType.text
+          ..write(response);
+        await request.response.close();
+      });
+
+      await HttpOverrides.runWithHttpOverrides(() async {
+        final refreshed = await M3uUtil.getDefaultM3uData(forceRefresh: true);
+        expect(refreshed?.playList?.single.channel?.single.title, '新频道');
+        expect(refreshed?.epgUrl, guide);
+        expect(M3uUtil.serialNumMap['1']?.title, '新频道');
+        expect(utf8.decode((await disk.read(url))!.bytes), latest);
+
+        response = '#EXTM3U\n#EXTINF:-1,缺少播放地址';
+        expect(await M3uUtil.getDefaultM3uData(forceRefresh: true), isNull);
+        expect(M3uUtil.serialNumMap['1']?.title, '新频道');
+        expect(utf8.decode((await disk.read(url))!.bytes), latest);
+        expect(requests, ['no-cache', 'no-cache']);
+      }, _LoopbackHttpOverrides());
+    },
+  );
+
+  test(
     'disk cache persists each source separately and atomically replaces entries',
     () async {
       await cacheDirectory();

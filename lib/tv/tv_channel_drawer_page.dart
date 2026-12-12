@@ -912,11 +912,16 @@ class _PlayingIndicator extends StatefulWidget {
 }
 
 class _PlayingIndicatorState extends State<_PlayingIndicator> with SingleTickerProviderStateMixin {
-  late final _animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+    // The moving bars indicate active playback even when TV transitions are disabled.
+    animationBehavior: AnimationBehavior.preserve,
+  );
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+  void initState() {
+    super.initState();
     _updateAnimation();
   }
 
@@ -927,8 +932,8 @@ class _PlayingIndicatorState extends State<_PlayingIndicator> with SingleTickerP
   }
 
   void _updateAnimation() {
-    if (widget.animated && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_animation.isAnimating) _animation.repeat();
+    if (widget.animated) {
+      _animation.repeat();
     } else {
       _animation.stop();
       _animation.value = 0.32;

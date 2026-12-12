@@ -24,8 +24,9 @@ import '../util/env_util.dart';
 class SubScribePage extends StatefulWidget {
   final bool isTV;
   final String? remoteIp;
+  final Future<SubscriptionRefreshResult> Function()? onRefreshSubscription;
 
-  const SubScribePage({super.key, this.isTV = false, this.remoteIp});
+  const SubScribePage({super.key, this.isTV = false, this.remoteIp, this.onRefreshSubscription});
 
   @override
   State<SubScribePage> createState() => _SubScribePageState();
@@ -35,6 +36,7 @@ class _SubScribePageState extends State<SubScribePage> {
   AppLifecycleListener? _appLifecycleListener;
 
   List<SubScribeModel> _m3uList = <SubScribeModel>[];
+  bool _refreshingSubscription = false;
 
   HttpServer? _server;
 
@@ -225,6 +227,25 @@ class _SubScribePageState extends State<SubScribePage> {
     });
   }
 
+  Future<void> _refreshSubscription() async {
+    final refresh = widget.onRefreshSubscription;
+    if (refresh == null || _refreshingSubscription) return;
+    setState(() => _refreshingSubscription = true);
+    try {
+      final result = await refresh();
+      if (!mounted) return;
+      final message = switch (result) {
+        SubscriptionRefreshResult.failed => '订阅刷新失败',
+        SubscriptionRefreshResult.playlistOnly => '频道列表已刷新，订阅未提供节目单',
+        SubscriptionRefreshResult.guideFailed => '频道列表已刷新，节目单刷新失败',
+        SubscriptionRefreshResult.refreshed => '频道列表和节目单已刷新',
+      };
+      EasyLoading.showToast(message);
+    } finally {
+      if (mounted) setState(() => _refreshingSubscription = false);
+    }
+  }
+
   @override
   void dispose() {
     if (_remoteIP != null) HttpUtil().postRequest('http://$_remoteIP:$_port/exit', data: {'ip': _ip}, isShowLoading: false);
@@ -242,6 +263,11 @@ class _SubScribePageState extends State<SubScribePage> {
         centerTitle: false,
         automaticallyImplyLeading: !widget.isTV,
         actions: [
+          if (widget.onRefreshSubscription != null)
+            TextButton(
+              onPressed: _refreshSubscription,
+              child: Text(_refreshingSubscription ? '刷新中…' : '刷新订阅'),
+            ),
           TextButton(onPressed: _addLocalM3u, child: Text('本地添加')),
           TextButton(onPressed: _addM3uSource, child: Text('网络添加')),
         ],

@@ -422,6 +422,69 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets('TV playing bars move with system transitions disabled', (
+    tester,
+  ) async {
+    final theme = ThemeProvider();
+    addTearDown(theme.dispose);
+    final channels = PlayChannelListModel(
+      playList: [
+        PlayModel(
+          group: '测试',
+          channel: [Channel(serialNum: 1, title: '测试频道')],
+        ),
+      ],
+    );
+
+    Widget tv({required bool isPlaying}) => MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: ChangeNotifierProvider.value(
+          value: theme,
+          child: TvPage(
+            channelSerialNum: 1,
+            channelListModel: channels,
+            isPlaying: isPlaying,
+          ),
+        ),
+      ),
+    );
+
+    List<double> barHeights(String label) {
+      final indicator = find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.label == label,
+        ),
+        matching: find.byType(CustomPaint),
+      );
+      final canvas = TestRecordingCanvas();
+      final paint = tester.widget<CustomPaint>(indicator);
+      paint.painter!.paint(canvas, tester.getSize(indicator));
+      return [
+        for (final recorded in canvas.invocations)
+          if (recorded.invocation.memberName == #drawRRect)
+            (recorded.invocation.positionalArguments.first as RRect).height,
+      ];
+    }
+
+    await tester.pumpWidget(tv(isPlaying: true));
+    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final playing = barHeights('正在播放');
+    expect(playing, hasLength(3));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(barHeights('正在播放'), isNot(playing));
+
+    await tester.pumpWidget(tv(isPlaying: false));
+    final paused = barHeights('当前频道');
+    expect(paused, hasLength(3));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(barHeights('当前频道'), paused);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Sony video Surface starts without a Flutter startup mark', (
     tester,
   ) async {

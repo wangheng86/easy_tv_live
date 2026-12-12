@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:easy_tv_live/entity/sub_scribe_model.dart';
 import 'package:easy_tv_live/setting/setting_beautify_page.dart';
 import 'package:easy_tv_live/setting/setting_font_page.dart';
 import 'package:easy_tv_live/setting/setting_remote.dart';
@@ -11,7 +12,9 @@ import 'package:flutter/material.dart';
 import 'tv_panel_style.dart';
 
 class TvSettingPage extends StatefulWidget {
-  const TvSettingPage({super.key});
+  const TvSettingPage({super.key, this.onRefreshSubscription});
+
+  final Future<SubscriptionRefreshResult> Function()? onRefreshSubscription;
 
   @override
   State<TvSettingPage> createState() => _TvSettingPageState();
@@ -30,7 +33,10 @@ class _TvSettingPageState extends State<TvSettingPage> {
         ? min(screenWidth, max(620.0, screenWidth * 0.78))
         : screenWidth;
     final pages = [
-      ('订阅资源', const SubScribePage(isTV: true)),
+      (
+        '订阅资源',
+        SubScribePage(isTV: true, onRefreshSubscription: widget.onRefreshSubscription),
+      ),
       ('字体设置', const SettingFontPage(isTV: true)),
       (
         CheckVersionUtil.latestVersionEntity == null ? '实验设置' : '实验设置 · 有更新',
