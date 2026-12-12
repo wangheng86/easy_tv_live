@@ -2,10 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:easy_tv_live/entity/play_channel_list_model.dart';
+import 'package:easy_tv_live/entity/sub_scribe_model.dart';
+import 'package:easy_tv_live/generated/l10n.dart';
 import 'package:easy_tv_live/util/epg_util.dart';
+import 'package:easy_tv_live/util/m3u_util.dart';
 import 'package:easy_tv_live/util/source_cache.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+// Used to install the test store for SpUtil, which provides the dependency.
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sp_util/sp_util.dart';
+
+class _LoopbackHttpOverrides extends HttpOverrides {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -97,6 +108,127 @@ void main() {
         restored.logos.forChannel(channel),
         index.logos.forChannel(channel),
       );
+    },
+  );
+
+  test(
+    'matches M3U IDs first and falls back to unique XMLTV display names',
+    () async {
+      final directory = await cacheDirectory();
+      await S.load(const Locale('zh', 'CN'));
+      SharedPreferences.setMockInitialValues({});
+      await SpUtil.getInstance();
+      final playlist = await File('${directory.path}/list.m3u').writeAsString(
+        '''
+#EXTM3U
+#EXTINF:-1 tvg-name="Regional News, HD" tvg-id="main",主频道
+https://video.example/main
+#EXTINF:-1 tvg-id="missing" tvg-name="REGIONAL NEWS, HD",备用台
+https://video.example/news
+#EXTINF:-1 tvg-id="empty" tvg-name="Unknown",新闻直播
+https://video.example/title
+#EXTINF:-1 tvg-name="同名频道",同名频道
+https://video.example/ambiguous
+''',
+      );
+      await M3uUtil.saveLocalData([
+        SubScribeModel(link: playlist.path, selected: true, local: true),
+      ]);
+      final parsed = (await M3uUtil.getDefaultM3uData())!;
+      final channels = parsed.playList!.single.channel!;
+      expect(channels.first.id, 'main');
+      expect(channels.first.title, '主频道');
+      expect(channels.first.tvgName, 'Regional News, HD');
+      expect(
+        Channel.fromJson(channels.first.copyWith().toJson()).tvgName,
+        'Regional News, HD',
+      );
+
+      const xml = '''
+<tv>
+  <channel id="main"><display-name>主台</display-name></channel>
+  <channel id="news"><display-name>Regional News, HD</display-name></channel>
+  <channel id="news"><display-name>新闻直播</display-name><display-name>Regional News, HD</display-name></channel>
+  <channel id="empty"><display-name>空节目单</display-name></channel>
+  <channel id="a"><display-name>同名频道</display-name></channel>
+  <channel id="b"><display-name>同名频道</display-name></channel>
+  <programme channel="main" start="20261212120000 +0800" stop="20261212130000 +0800"><title>主台节目</title></programme>
+  <programme channel="news" start="20261212120000 +0800" stop="20261212130000 +0800"><title>新闻节目</title></programme>
+  <programme channel="a" start="20261212120000 +0800" stop="20261212130000 +0800"><title>甲节目</title></programme>
+  <programme channel="b" start="20261212120000 +0800" stop="20261212130000 +0800"><title>乙节目</title></programme>
+</tv>
+''';
+      final index = await EpgIndex.parse(
+        Uint8List.fromList(utf8.encode(xml)),
+        Uri.parse('https://guide.example/guide.xml'),
+      );
+      final file = await File(
+        '${directory.path}/guide',
+      ).writeAsBytes(index.encode());
+      final restored = (await EpgIndex.open(await file.open()))!;
+      addTearDown(restored.close);
+      for (final guide in [index, restored]) {
+        final schedules = await Future.wait(channels.map(guide.programmesFor));
+        expect(
+          schedules.map((schedule) => schedule.map((p) => p.title).toList()),
+          [
+            ['主台节目'],
+            ['新闻节目'],
+            ['新闻节目'],
+            isEmpty,
+          ],
+        );
+      }
+    },
+  );
+
+  test(
+    'first lookup refreshes a recent index that predates display names',
+    () async {
+      await cacheDirectory();
+      addTearDown(EpgUtil.resetEPGXML);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final url = 'http://127.0.0.1:${server.port}/guide.xml';
+      final now = DateTime.now().toUtc();
+      final stop = now.add(const Duration(hours: 1));
+      final stamps = DateFormat('yyyyMMddHHmmss', 'en_US');
+      server.listen((request) async {
+        request.response.write('''
+<tv>
+  <channel id="news"><display-name>新闻频道</display-name></channel>
+  <programme channel="news" start="${stamps.format(now)} +0000"
+    stop="${stamps.format(stop)} +0000"><title>新节目</title></programme>
+</tv>''');
+        await request.response.close();
+      });
+      final oldIndex = EpgIndex.decodeLegacy(
+        Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'end': stop.millisecondsSinceEpoch,
+              'logosById': <String, String>{},
+              'logosByName': <String, String>{},
+              'programmes': {
+                'news': [
+                  [
+                    now.millisecondsSinceEpoch,
+                    stop.millisecondsSinceEpoch,
+                    '旧节目',
+                  ],
+                ],
+              },
+            }),
+          ),
+        ),
+      );
+      const disk = SourceCache('epg-index-v1');
+      expect(await disk.write(url, oldIndex.encode()), isTrue);
+      final guide = await HttpOverrides.runWithHttpOverrides(() async {
+        EpgUtil.loadEPGXML(url);
+        return EpgUtil.getEpg(Channel(tvgName: '新闻频道'));
+      }, _LoopbackHttpOverrides());
+      expect(guide?.epgData?.single.title, '新节目');
     },
   );
 
@@ -196,7 +328,7 @@ void main() {
         guide.programmesFor(Channel(id: 'a', title: 'b')),
       ]);
       expect(schedules.first.single.endAt!.millisecondsSinceEpoch, 2010);
-      expect(schedules.last.map((entry) => entry.title), ['节目甲', null]);
+      expect(schedules.last.single.title, '节目甲');
       final current = (await EpgIndex.open(await path.open()))!;
       addTearDown(current.close);
       expect(await current.programmesFor(Channel(id: 'b')), isEmpty);

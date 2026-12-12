@@ -78,6 +78,7 @@ class _TvPageState extends State<TvPage> {
   final _channelCursors = <int, int>{};
 
   bool _debounce = true;
+  int? _pendingDirectionSerial;
   Timer? _timer;
   Timer? _digitTimer;
   Timer? _playbackStatusTimer;
@@ -90,6 +91,14 @@ class _TvPageState extends State<TvPage> {
   int _scrubGeneration = 0;
   bool _isHoldingArrow = false;
   Duration? _scrubPosition;
+
+  bool _settingsOpen = false;
+
+  void _syncChannelKeys() {
+    widget.sonyPlayback?.setChannelKeysEnabled(_videoNode.hasPrimaryFocus &&
+        !_drawerIsOpen && !_settingsOpen && _digitSelValue.value.isEmpty &&
+        widget.catchupProgramme == null && M3uUtil.serialNumMap.length >= 2);
+  }
 
   bool _drawerIsOpen = false;
   bool _isPlaybackStatusVisible = false;
@@ -111,6 +120,8 @@ class _TvPageState extends State<TvPage> {
   @override
   void didUpdateWidget(covariant TvPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncChannelKeys();
+    if (oldWidget.playbackRequest != widget.playbackRequest) _pendingDirectionSerial = null;
     if (oldWidget.channelListModel != widget.channelListModel) {
       _channelCursors.clear();
     }
@@ -276,9 +287,13 @@ class _TvPageState extends State<TvPage> {
 
   Future<void> _openSettings(BuildContext context) async {
     setState(_resetScrub);
+    _settingsOpen = true;
+    _syncChannelKeys();
     _pausePlayback();
     await M3uUtil.openAddSource(context);
     if (!mounted) return;
+    _settingsOpen = false;
+    _syncChannelKeys();
     final sourceChanged = await M3uUtil.isChangeChannelLink();
     if (!mounted) return;
     if (sourceChanged || widget.toastString == 'UNKNOWN') {
@@ -298,14 +313,16 @@ class _TvPageState extends State<TvPage> {
   }
 
   Future<void> _focusControlEvent(BuildContext context, KeyEvent e) async {
-    if (!_debounce) return;
-    _debounce = false;
-    _timer = Timer(const Duration(milliseconds: 500), () {
-      _debounce = true;
-      _timer?.cancel();
-      _timer = null;
-    });
     final direction = _channelDirections[e.logicalKey];
+    final rapidZap = direction != null && widget.sonyPlayback?.keepVideoVisible == true;
+    if (!rapidZap) {
+      if (!_debounce) return;
+      _debounce = false;
+      _timer = Timer(const Duration(milliseconds: 500), () {
+        _debounce = true;
+        _timer = null;
+      });
+    }
     if (direction != null) {
       final channels = M3uUtil.serialNumMap;
       if (_drawerIsOpen ||
@@ -314,9 +331,15 @@ class _TvPageState extends State<TvPage> {
         return;
       }
       final serial =
-          (widget.channelSerialNum - 1 + direction) % channels.length + 1;
+          ((_pendingDirectionSerial ?? widget.channelSerialNum) - 1 + direction) % channels.length + 1;
       final channel = channels[serial.toString()];
-      if (channel != null) _selectChannel(channel);
+      if (channel != null) {
+        if (rapidZap) {
+          _pendingDirectionSerial = serial;
+          unawaited(widget.sonyPlayback?.previewChannel(serial, channel.title ?? ''));
+        }
+        _selectChannel(channel);
+      }
       return;
     }
     switch (e.logicalKey) {
@@ -341,6 +364,7 @@ class _TvPageState extends State<TvPage> {
         LogUtil.v('确认键:::打开频道列表');
         if (!Scaffold.of(context).isDrawerOpen) {
           LatencyCheckerUtil.latencies.clear();
+          widget.sonyPlayback?.setChannelKeysEnabled(false);
           Scaffold.of(context).openDrawer();
         }
         break;
@@ -379,7 +403,8 @@ class _TvPageState extends State<TvPage> {
       return KeyEventResult.handled;
     }
     final changesChannel = _channelDirections.containsKey(e.logicalKey);
-    if (changesChannel ? e is! KeyDownEvent : e is! KeyUpEvent) {
+    final repeatZap = e is KeyRepeatEvent && widget.sonyPlayback?.keepVideoVisible == true;
+    if (changesChannel ? e is! KeyDownEvent && !repeatZap : e is! KeyUpEvent) {
       return KeyEventResult.ignored;
     }
     LogUtil.v('e.logicalKey.keyLabel:::::${e.logicalKey.keyLabel}');
@@ -414,10 +439,12 @@ class _TvPageState extends State<TvPage> {
     if (digitNum == '0' && _digitSelValue.value.isEmpty) return;
     _digitTimer?.cancel();
     _digitSelValue.value += digitNum;
+    _syncChannelKeys();
     _digitTimer = Timer(const Duration(milliseconds: 2000), () {
       _digitTimer = null;
       final channel = M3uUtil.serialNumMap[_digitSelValue.value];
       _digitSelValue.value = '';
+      _syncChannelKeys();
       if (channel == null) {
         EasyLoading.showToast('无节目数据，请重新选台');
       } else {
@@ -435,6 +462,7 @@ class _TvPageState extends State<TvPage> {
     _timer = null;
     _digitTimer?.cancel();
     _digitTimer = null;
+    widget.sonyPlayback?.setChannelKeysEnabled(false);
     _videoNode.dispose();
     _digitSelValue.dispose();
     super.dispose();
@@ -475,6 +503,7 @@ class _TvPageState extends State<TvPage> {
         });
         _restartDrawerIdleTimer();
         if (!isOpen) _videoNode.requestFocus();
+        _syncChannelKeys();
       },
       body: Builder(
         builder: (context) {
@@ -482,6 +511,7 @@ class _TvPageState extends State<TvPage> {
             focusNode: _videoNode,
             autofocus: true,
             onFocusChange: (focused) {
+              _syncChannelKeys();
               if (!focused && _scrubPosition != null) setState(_resetScrub);
             },
             onKeyEvent: (_, event) => _focusEventHandle(context, event),
@@ -676,7 +706,7 @@ class _TvPageState extends State<TvPage> {
             // Android's launch theme owns the startup mark on this path.
             // Keep it out of frames that are composed with the video Surface.
             child: widget.isStarting ? null : _buildVideoPlaceholder(),
-            builder: (context, value, child) => value.isInitialized
+            builder: (context, value, child) => value.isInitialized || sony.keepVideoVisible
                 ? const SizedBox.shrink()
                 : ColoredBox(color: Colors.black, child: child),
           ),

@@ -66,7 +66,7 @@ class _LiveHomePageState extends State<LiveHomePage> {
   int _playRequest = 0;
   int _playlistRequest = 0;
   Stopwatch? _pendingFirstFrame;
-  ({EpgData programme, Uri uri})? _catchup;
+  ({EpgData programme, Uri uri, IptvCatchupTimeline? timeline, Duration position})? _catchup;
   bool _catchupCompleted = false;
 
   bool _isCurrentPlayback(int request) => mounted && _playRequest == request;
@@ -110,6 +110,9 @@ class _LiveHomePageState extends State<LiveHomePage> {
           uri,
           userAgent: ua,
           catchup: catchup != null,
+          catchupOffset: catchup?.position ?? Duration.zero,
+          catchupDuration: catchup?.timeline?.duration,
+          loadCatchupSegment: catchup?.timeline == null ? null : _seekCatchup,
           channelSerial: catchup == null && _sourceIndex == 0 ? _channelSerialNum : null,
           aspectRatio: preferences.channelAspectRatio(channel).ratio,
         );
@@ -281,20 +284,38 @@ class _LiveHomePageState extends State<LiveHomePage> {
   }
 
   bool _onPlayCatchup(Channel channel, EpgData programme) {
-    final sources = channel.urls;
-    if (sources == null || sources.isEmpty) return false;
-    final selectedLine = identical(channel, _currentChannel) ? _sourceIndex : 0;
-    final sourceIndex = selectedLine < sources.length && IptvCatchup.supports(sources[selectedLine])
-        ? selectedLine
-        : sources.indexWhere(IptvCatchup.supports);
-    if (sourceIndex < 0) return false;
-    final uri = IptvCatchup.playbackUri(sources[sourceIndex], programme, DateTime.now());
-    if (uri == null) return false;
+    final playback = IptvCatchup.forProgramme(
+      channel,
+      programme,
+      DateTime.now(),
+      preferredSourceIndex: identical(channel, _currentChannel) ? _sourceIndex : 0,
+    );
+    if (playback == null) return false;
 
-    _selectChannel(channel, sourceIndex: sourceIndex);
-    _catchup = (programme: programme, uri: uri);
+    _selectChannel(channel, sourceIndex: playback.sourceIndex);
+    _catchup = (
+      programme: programme,
+      uri: playback.uri,
+      timeline: playback.timeline,
+      position: Duration.zero,
+    );
     unawaited(_playVideo('节目单'));
     return true;
+  }
+
+  Future<void> _seekCatchup(Duration target) async {
+    final catchup = _catchup;
+    if (catchup == null) return;
+    final segment = catchup.timeline?.segmentAt(target, DateTime.now());
+    if (segment == null) throw StateError('Cannot resolve catchup segment');
+
+    _catchup = (
+      programme: catchup.programme,
+      uri: segment.uri,
+      timeline: catchup.timeline,
+      position: segment.position,
+    );
+    await _playVideo('回看跳转');
   }
 
   void _returnToLive() {

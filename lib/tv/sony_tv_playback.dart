@@ -23,27 +23,43 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
   Uri? _liveUri;
   int? _request;
   bool _isSeekable = false;
+  Duration _segmentOffset = Duration.zero;
+  Duration _segmentDuration = Duration.zero;
+  Duration? _catchupDuration;
+  Future<void> Function(Duration)? _loadCatchupSegment;
   double? _aspectRatio;
   static const _defaultSize = Size(1920, 1080);
   Size _sourceSize = _defaultSize;
 
-  bool get isSeekable => _isSeekable;
+  bool keepVideoVisible = false;
+
+  bool get isSeekable => _isSeekable || _loadCatchupSegment != null;
 
   Future<void> tune(
     int request,
     Uri uri, {
     String? userAgent,
     required bool catchup,
+    Duration catchupOffset = Duration.zero,
+    Duration? catchupDuration,
+    Future<void> Function(Duration)? loadCatchupSegment,
     int? channelSerial,
     double? aspectRatio,
   }) {
+    if (catchup || _liveUri == null) keepVideoVisible = false;
     _request = request;
     _isSeekable = false;
+    _segmentOffset = catchupOffset;
+    _segmentDuration = Duration.zero;
+    _catchupDuration = catchupDuration;
+    _loadCatchupSegment = loadCatchupSegment;
     _liveUri = catchup ? null : uri;
     _aspectRatio = aspectRatio;
     _sourceSize = _liveVideoSizes[_liveUri] ?? _defaultSize;
     value = const VideoPlayerValue.uninitialized().copyWith(
       size: _displaySize,
+      position: _segmentOffset,
+      duration: _catchupDuration ?? Duration.zero,
     );
     return _channel.invokeMethod<void>('tune', {
       'request': request,
@@ -64,6 +80,17 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
     });
   }
 
+  bool? _channelKeysEnabled;
+
+  void setChannelKeysEnabled(bool enabled) {
+    if (_channelKeysEnabled == enabled) return;
+    _channelKeysEnabled = enabled;
+    _channel.invokeMethod<void>('channelKeys', enabled);
+  }
+
+  Future<void> previewChannel(int serial, String title) =>
+      _channel.invokeMethod<void>('previewChannel', {'serial': serial, 'title': title});
+
   Future<void> pause() => _channel.invokeMethod<void>('pause');
   Future<void> play() => _channel.invokeMethod<void>('play');
 
@@ -82,15 +109,29 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
     });
   }
 
-  Future<void> seekTo(Duration position) => _channel.invokeMethod<void>(
-    'seekTo',
-    {'request': _request, 'positionMs': position.inMilliseconds},
-  );
+  Future<void> seekTo(Duration position) async {
+    final loadCatchupSegment = _loadCatchupSegment;
+    final relative = position - _segmentOffset;
+    if (loadCatchupSegment != null &&
+        (!_isSeekable || relative.isNegative || relative >= _segmentDuration)) {
+      await loadCatchupSegment(position);
+      return;
+    }
+    await _channel.invokeMethod<void>('seekTo', {
+      'request': _request,
+      'positionMs': relative.inMilliseconds,
+    });
+  }
 
   Future<void> stop() {
     _request = null;
+    keepVideoVisible = false;
     _liveUri = null;
     _isSeekable = false;
+    _segmentOffset = Duration.zero;
+    _segmentDuration = Duration.zero;
+    _catchupDuration = null;
+    _loadCatchupSegment = null;
     value = const VideoPlayerValue.uninitialized();
     return _channel.invokeMethod<void>('stop');
   }
@@ -114,6 +155,7 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
         ),
       );
     } else if (call.method == 'state') {
+      keepVideoVisible = event['keepVideoVisible'] == true;
       _isSeekable = event['seekable'] == true;
       final size = Size(
         (event['width'] as num).toDouble(),
@@ -132,10 +174,13 @@ class SonyTvPlayback extends ValueNotifier<VideoPlayerValue> {
           _liveVideoSizes.remove(_liveVideoSizes.keys.first);
         }
       }
+      _segmentDuration = Duration(milliseconds: event['durationMs'] as int? ?? 0);
+      final duration = _catchupDuration ?? _segmentDuration;
+      final position = _segmentOffset + Duration(milliseconds: event['positionMs'] as int);
       value = VideoPlayerValue(
-        duration: Duration(milliseconds: event['durationMs'] as int? ?? 0),
+        duration: duration,
         size: _displaySize,
-        position: Duration(milliseconds: event['positionMs'] as int),
+        position: _catchupDuration != null && position > duration ? duration : position,
         isInitialized: initialized,
         isPlaying: event['playing'] == true,
         isBuffering: event['buffering'] == true,

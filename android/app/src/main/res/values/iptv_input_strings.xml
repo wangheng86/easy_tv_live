@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_input_label">IPTV 测试输入</string>
+    <string name="iptv_input_channel">IPTV 测试频道</string>
+    <string name="iptv_input_setup">正在添加测试频道</string>
+    <string name="iptv_input_play_first">请先在电视 App 播放一个直播频道，再打开此页面。</string>
+    <string name="iptv_input_setup_failed">添加测试频道失败。</string>
+    <string name="iptv_input_connecting">测试频道已添加，正在连接 Android 电视输入。</string>
+    <string name="iptv_input_playing">测试频道正在通过 Android 电视输入播放。</string>
+    <string name="iptv_input_unavailable">电视输入暂未输出画面（%1$d）。</string>
+    <string name="iptv_input_disconnected">Android 电视输入连接失败或已断开。</string>
+</resources>

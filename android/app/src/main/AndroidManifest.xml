@@ -9,6 +9,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
@@ -63,6 +65,23 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".IptvInputService"
+            android:exported="true"
+            android:label="@string/iptv_input_label"
+            android:permission="android.permission.BIND_TV_INPUT">
+            <intent-filter>
+                <action android:name="android.media.tv.TvInputService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.media.tv.input"
+                android:resource="@xml/iptv_input" />
+        </service>
+        <activity
+            android:name=".IptvInputSetupActivity"
+            android:exported="true"
+            android:label="@string/iptv_input_label"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <meta-data android:name="easyiptv.sonyStartupSource"
             android:value="${sonyStartupSource}" />
         <meta-data android:name="easyiptv.sonyStartupCodecs"

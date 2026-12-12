@@ -3,15 +3,20 @@ part of 'epg_util.dart';
 typedef _ChannelBlock = ({int offset, int length, int rows, String digest});
 
 class EpgIndex {
-  EpgIndex._(this._programmes, this.logos, this._lastProgrammeEnd)
-    : _blocks = const {},
+  EpgIndex._(
+    this._programmes,
+    this.logos,
+    this._lastProgrammeEnd,
+    this._displayNames,
+  ) : _blocks = const {},
       _memory = null,
       _file = null;
 
   EpgIndex._indexed(
     this._blocks,
     this.logos,
-    this._lastProgrammeEnd, {
+    this._lastProgrammeEnd,
+    this._displayNames, {
     Uint8List? bytes,
     RandomAccessFile? file,
   }) : _programmes = const {},
@@ -30,6 +35,8 @@ class EpgIndex {
   final RandomAccessFile? _file;
   final EpgChannelLogos logos;
   final DateTime? _lastProgrammeEnd;
+  // Caches made before XMLTV display names were indexed lack this metadata.
+  final Map<String, String?>? _displayNames;
   final _schedules = <String, Future<List<EpgData>>>{};
   Future<void> _pendingRead = Future.value();
   bool _readFailed = false;
@@ -39,20 +46,23 @@ class EpgIndex {
   bool covers(DateTime time) => _lastProgrammeEnd?.isAfter(time) ?? false;
 
   Future<List<EpgData>> programmesFor(Channel channel) async {
-    final byId = _schedule(channel.id);
-    final byTitle = channel.id == channel.title
-        ? null
-        : _schedule(channel.title);
-    final id = await byId;
-    final title = await byTitle;
-    if (id.isEmpty) return title ?? const [];
-    if (title == null || title.isEmpty) return id;
-    return [...id, ...title]..sort(_byStart);
+    final names = [channel.tvgName, channel.title];
+    final candidates = <String>{
+      ?channel.id,
+      for (final name in names) ?_displayNames?[name?.trim().toLowerCase()],
+      // Some guides put a channel's name directly in programme@channel.
+      ...names.whereType<String>(),
+    };
+    for (final id in candidates) {
+      final schedule = await _schedule(id);
+      if (schedule.isNotEmpty) return schedule;
+    }
+    return const [];
   }
 
-  Future<List<EpgData>> _schedule(String? name) {
+  Future<List<EpgData>> _schedule(String name) {
     final block = _blocks[name];
-    if (name == null || block == null) {
+    if (block == null) {
       return Future.value(_programmes[name] ?? const []);
     }
     final existing = _schedules.remove(name);
@@ -167,6 +177,7 @@ class EpgIndex {
         'logosByName': logos._byName.map(
           (name, url) => MapEntry(name, url.toString()),
         ),
+        if (_displayNames != null) 'displayNames': _displayNames,
         'channels': ranges,
       }),
     );
@@ -273,6 +284,7 @@ class EpgIndex {
       blocks,
       _decodeLogos(json),
       end == null ? null : _time(end),
+      (json['displayNames'] as Map<String, dynamic>?)?.cast<String, String?>(),
       bytes: bytes,
       file: file,
     );
@@ -313,6 +325,7 @@ class EpgIndex {
       programmes,
       _decodeLogos(json),
       end == null ? null : _time(end),
+      null,
     );
   }
 
@@ -320,6 +333,7 @@ class EpgIndex {
   static Future<EpgIndex> parse(Uint8List bytes, Uri source) async {
     final programmes = <String, List<EpgData>>{};
     final logos = EpgChannelLogos();
+    final displayNames = <String, String?>{};
     DateTime? lastEnd;
     const chunkSize = 32768;
     Stream<List<int>> stream = Stream.fromIterable([
@@ -345,6 +359,19 @@ class EpgIndex {
     await for (final node in nodes) {
       if (node.name.local == 'channel') {
         logos._readChannel(node, source);
+        final id = node.getAttribute('id');
+        if (id != null && id.trim().isNotEmpty) {
+          for (final name in node.findElements('display-name')) {
+            final key = name.innerText.trim().toLowerCase();
+            if (key.isEmpty) continue;
+            // A name shared by distinct IDs cannot identify a channel.
+            displayNames.update(
+              key,
+              (old) => old == id ? id : null,
+              ifAbsent: () => id,
+            );
+          }
+        }
         continue;
       }
       final channel = node.getAttribute('channel');
@@ -357,6 +384,6 @@ class EpgIndex {
     for (final schedule in programmes.values) {
       schedule.sort(_byStart);
     }
-    return EpgIndex._(programmes, logos, lastEnd);
+    return EpgIndex._(programmes, logos, lastEnd, displayNames);
   }
 }

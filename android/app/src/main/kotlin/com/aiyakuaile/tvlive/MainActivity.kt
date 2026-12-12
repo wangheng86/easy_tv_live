@@ -11,24 +11,35 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var sonyPlayback: SonyTvPlayback? = null
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            event.keyCode in 19..20) {
+            android.util.Log.i("TV_PERF", "zap_key down=${event.eventTime} code=${event.keyCode}")
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         val isMt5893 = Build.BOARD.equals("mt5893", ignoreCase = true)
+        val isXiaomiMftr0 = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true) &&
+            Build.MODEL.equals("MiTV-MFTR0", ignoreCase = true)
+        val usesNativeVideoSurface = isMt5893 || isXiaomiMftr0
         MethodChannel(messenger, "easyiptv/playback").setMethodCallHandler { call, result ->
             when (call.method) {
-                "usesNativeVideoSurface" -> result.success(isMt5893)
+                "usesNativeVideoSurface" -> result.success(usesNativeVideoSurface)
                 else -> result.notImplemented()
             }
         }
-        if (isMt5893) {
+        if (usesNativeVideoSurface) {
             val config = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
             val source = config?.getString("easyiptv.sonyStartupSource").orEmpty()
             val codecs = config?.getString("easyiptv.sonyStartupCodecs").orEmpty()
-            val launchCache = if (source.isNotBlank() && codecs.isNotBlank()) {
+            val launchCache = if (isMt5893 && source.isNotBlank() && codecs.isNotBlank()) {
                 SonyLiveLaunchCache(applicationContext, source, codecs)
             } else null
-            val playback = SonyTvPlayback(this, messenger, launchCache)
+            val playback = SonyTvPlayback(this, messenger, launchCache, fccEnabled = isXiaomiMftr0, measureMotion = intent.getBooleanExtra("measureZap", false), traceInput = intent.getBooleanExtra("traceZapInput", false))
             sonyPlayback = playback
             flutterEngine.platformViewsController.registry
                 .registerViewFactory("easyiptv/sony-tv-surface", playback.viewFactory)

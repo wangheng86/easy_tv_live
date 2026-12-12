@@ -118,7 +118,7 @@ class M3uUtil {
   static Future<PlayChannelListModel?> _parsePlaylist(String raw, String url) async {
     try {
       final ua = Uri.tryParse(url)?.queryParameters['ua'] ?? '';
-      final model = await _parseM3u(raw, ua);
+      final model = await _parseM3u(raw, ua, url);
       var serial = 1;
       final groups = model.playList!;
       for (var group = 0; group < groups.length; group++) {
@@ -175,16 +175,19 @@ class M3uUtil {
     return false;
   }
 
+  static final _extinfHeader = RegExp(r'^(?:[^",]|"[^"]*")*,');
+  static final _extinfAttribute = RegExp(r'([\w-]+)\s*=\s*(?:"([^"]*)"|([^\s,]+))');
+
   // 解析m3u文件
-  static Future<PlayChannelListModel> _parseM3u(String m3u, String ua) async {
+  static Future<PlayChannelListModel> _parseM3u(String m3u, String ua, String playlistUrl) async {
     final lines = m3u.split('\n');
     PlayChannelListModel playListModel = PlayChannelListModel(type: PlayListType.txt, playList: [], uaHint: ua);
     if (m3u.startsWith('#EXTM3U') || m3u.startsWith('#EXTINF')) {
       playListModel.type = PlayListType.m3u;
-      String tempGroupTitle = '';
-      String tempChannelName = '';
-      for (int i = 0; i < lines.length - 1; i++) {
-        final line = lines[i];
+      Channel? channel;
+      M3uCatchupSource? catchupSource;
+      for (final rawLine in lines) {
+        final line = rawLine.trim();
         if (line.startsWith('#EXTM3U')) {
           List<String> params = line.replaceAll('"', '').split(' ');
           final tvgUrl = params.firstWhere((element) => element.startsWith('x-tvg-url'), orElse: () => '');
@@ -192,63 +195,57 @@ class M3uUtil {
             playListModel.epgUrl = tvgUrl.split('=').last;
           }
         } else if (line.startsWith('#EXTINF:')) {
-          final lineList = line.split(',');
-          List<String> params = lineList.first.replaceAll('"', '').split(' ');
-          final groupStr = params.firstWhere((element) => element.startsWith('group-title='), orElse: () => 'group-title=${S.current.defaultText}');
-          String tvgLogo = params.firstWhere((element) => element.startsWith('tvg-logo='), orElse: () => '');
-          String tvgId = params.firstWhere((element) => element.startsWith('tvg-name='), orElse: () => '');
-          if (tvgId.isEmpty) {
-            tvgId = params.firstWhere((element) => element.startsWith('tvg-id='), orElse: () => '');
-          }
-          if (tvgId.isNotEmpty) {
-            tvgId = tvgId.split('=').last;
-          }
-          if (tvgLogo.isNotEmpty) {
-            tvgLogo = tvgLogo.split('=').last;
-          }
-          if (groupStr.isNotEmpty) {
-            tempGroupTitle = groupStr.split('=').last;
-            tempChannelName = lineList.last;
-            final playModel = playListModel.playList!.firstWhere(
-              (model) => model.group == tempGroupTitle,
-              orElse: () {
-                final model = PlayModel(group: tempGroupTitle, channel: []);
-                playListModel.playList!.add(model);
-                return model;
-              },
+          channel = null;
+          catchupSource = null;
+          final header = _extinfHeader.matchAsPrefix(line);
+          if (header == null) continue;
+          final attrs = {
+            for (final match in _extinfAttribute.allMatches(header[0]!))
+              match[1]!.toLowerCase(): match[2] ?? match[3]!,
+          };
+          final group = attrs['group-title'] ?? S.current.defaultText;
+          final name = line.substring(header.end).trim();
+          final playModel = playListModel.playList!.firstWhere(
+            (model) => model.group == group,
+            orElse: () {
+              final model = PlayModel(group: group, channel: []);
+              playListModel.playList!.add(model);
+              return model;
+            },
+          );
+          channel = playModel.channel!.firstWhere(
+            (entry) => entry.title == name,
+            orElse: () {
+              final entry = Channel(
+                id: attrs['tvg-id']?.trim(),
+                tvgName: attrs['tvg-name']?.trim(),
+                logo: attrs['tvg-logo'],
+                title: name,
+                urls: [],
+              );
+              playModel.channel!.add(entry);
+              return entry;
+            },
+          );
+          final template = attrs['catchup-source']?.trim();
+          if (template != null && template.isNotEmpty) {
+            catchupSource = M3uCatchupSource(
+              template,
+              playlistUrl: playlistUrl,
+              days: int.tryParse(attrs['catchup-days'] ?? ''),
+              append: attrs['catchup']?.toLowerCase() == 'append',
             );
-            final channel = playModel.channel!.firstWhere(
-              (element) => element.title == tempChannelName,
-              orElse: () {
-                final model = Channel(id: tvgId, logo: tvgLogo, title: tempChannelName, urls: []);
-                playModel.channel!.add(model);
-                return model;
-              },
-            );
-            final lineNext = lines[i + 1];
-            if (isLiveLink(lineNext)) {
-              if (lineNext.contains('#')) {
-                channel.urls!.addAll(lineNext.split('#'));
-              } else {
-                channel.urls!.add(lineNext);
-              }
-              i += 1;
-            } else if (i + 2 < lines.length && isLiveLink(lines[i + 2])) {
-              if (lines[i + 2].contains('#')) {
-                channel.urls!.addAll(lines[i + 2].split('#'));
-              } else {
-                channel.urls!.add(lines[i + 2].toString());
-              }
-              i += 2;
+          }
+        } else if (channel != null && isLiveLink(line)) {
+          final urls = line.split('#');
+          channel.urls!.addAll(urls);
+          final metadata = catchupSource;
+          if (metadata != null) {
+            final sources = channel.catchupSources ??= {};
+            for (final url in urls) {
+              sources.putIfAbsent(url, () => metadata);
             }
           }
-        } else if (isLiveLink(line)) {
-          playListModel.playList!
-              .firstWhere((model) => model.group == tempGroupTitle)
-              .channel!
-              .firstWhere((element) => element.title == tempChannelName)
-              .urls!
-              .add(line);
         } else if (line.startsWith('#UA-Hint')) {
           if (ua.isEmpty) {
             playListModel.uaHint = line.split(' ').firstWhere((item) => item.contains('/'));

@@ -159,6 +159,22 @@ class EpgUtil {
       }
       if (cached == null) continue;
       TvPerformance.cacheSource('epg', fromDisk: true);
+      if (cached.index._displayNames == null) {
+        // Refresh the old index before showing the guide, keeping it as an
+        // offline fallback until the replacement has been downloaded.
+        final updated = await _downloadGuide(links, request);
+        if (request.isCancelled) {
+          await cached.index.close();
+          await updated?.close();
+          return null;
+        }
+        if (updated != null && updated.hasProgrammes) {
+          await cached.index.close();
+          return updated;
+        }
+        await updated?.close();
+        return cached.index;
+      }
       final now = DateTime.now();
       if (now.difference(cached.savedAt) >= _freshFor ||
           !cached.index.covers(now)) {
@@ -304,7 +320,7 @@ class EpgUtil {
         if (entry != null) {
           final index = await EpgIndex.open(entry.file);
           if (index != null) {
-            unawaited(_rawDisk.remove(link));
+            if (index._displayNames != null) unawaited(_rawDisk.remove(link));
             return index;
           }
         }
@@ -344,8 +360,10 @@ class EpgChannelLogos {
 
   Uri? forChannel(Channel channel) =>
       _byId[channel.id] ??
+      _byId[channel.tvgName] ??
       _byId[channel.title] ??
       _byName[channel.id?.trim().toLowerCase()] ??
+      _byName[channel.tvgName?.trim().toLowerCase()] ??
       _byName[channel.title?.trim().toLowerCase()];
 
   void readXml(XmlDocument guide, Uri source) {

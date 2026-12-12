@@ -743,6 +743,93 @@ void main() {
     },
   );
 
+  testWidgets('unseekable M3U replay keeps the TV controls and programme time', (tester) async {
+    const channel = MethodChannel('easyiptv/sony-tv-player');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (_) async => null);
+    final playback = SonyTvPlayback(onFirstFrame: (_) {});
+    addTearDown(playback.dispose);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+    });
+
+    const duration = Duration(minutes: 30);
+    const interval = Duration(milliseconds: 280);
+    final starts = <Duration>[];
+    var request = 0;
+    Future<void> start(Duration offset) => playback.tune(
+      ++request,
+      Uri.parse('http://gateway/catchup?testOffset=${offset.inSeconds}'),
+      catchup: true,
+      catchupOffset: offset,
+      catchupDuration: duration,
+      loadCatchupSegment: (position) {
+        starts.add(position);
+        return start(position);
+      },
+    );
+    Future<void> receivePosition(int milliseconds, {bool seekable = false, int durationMs = 0}) =>
+        messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(MethodCall('state', {
+            'request': request,
+            'initialized': true,
+            'playing': true,
+            'positionMs': milliseconds,
+            'durationMs': durationMs,
+            'seekable': seekable,
+            'width': 1920,
+            'height': 1080,
+          })),
+          (_) {},
+        );
+    await start(Duration.zero);
+    await receivePosition(60000);
+    await tester.pumpWidget(MaterialApp(
+      home: TvPage(
+        channelSerialNum: 6,
+        channelListModel: PlayChannelListModel(playList: [PlayModel(group: '测试')]),
+        catchupProgramme: EpgData(title: 'CCTV-6 回看节目'),
+        sonyPlayback: playback,
+      ),
+    ));
+    expect(find.text('CCTV-6 回看节目'), findsOneWidget);
+    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('30:00'), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).color, Colors.white);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(interval);
+    expect(starts, [const Duration(seconds: 65)]);
+    await receivePosition(2000);
+    await tester.pump();
+    expect(find.text('01:07'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(interval);
+    expect(starts.last, const Duration(seconds: 37));
+    expect(starts, hasLength(2));
+    expect(calls.where((call) => call.method == 'seekTo'), isEmpty);
+
+    await receivePosition(2000, seekable: true, durationMs: 120000);
+    await playback.seekTo(const Duration(seconds: 47));
+    expect(calls.last.method, 'seekTo');
+    expect(calls.last.arguments, {'request': request, 'positionMs': 10000});
+    await playback.seekTo(const Duration(seconds: 20));
+    expect(starts.last, const Duration(seconds: 20));
+    await playback.tune(++request, Uri.parse('http://gateway/live'), catchup: false);
+    expect(playback.isSeekable, isFalse);
+    expect(playback.value.duration, Duration.zero);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'channel drawer closes after idle timeout and gives focus back to playback',
     (tester) async {

@@ -126,10 +126,10 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
     return max(60.0, programmeHeight + 16);
   }
 
-  bool get _canReplayChannel =>
-      widget.onPlayCatchup != null && (_highlightedChannel?.urls?.any(IptvCatchup.supports) ?? false);
-
-  bool _canReplay(EpgData programme) => _canReplayChannel && programme.canReplayAt(DateTime.now());
+  bool _canReplay(EpgData programme, DateTime now) {
+    final channel = _highlightedChannel;
+    return channel != null && widget.onPlayCatchup != null && IptvCatchup.forProgramme(channel, programme, now) != null;
+  }
 
   Future<void> _loadEPGMsg({bool debounce = true}) async {
     final channel = _highlightedChannel;
@@ -415,7 +415,7 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
 
   void _playProgramme(EpgData programme) {
     final channel = _highlightedChannel;
-    if (channel != null && _canReplay(programme) && widget.onPlayCatchup?.call(channel, programme) == true) {
+    if (channel != null && _canReplay(programme, DateTime.now()) && widget.onPlayCatchup?.call(channel, programme) == true) {
       Scaffold.of(context).closeDrawer();
     } else {
       EasyLoading.showToast('该节目暂不可回看');
@@ -763,7 +763,7 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
     final isLivePlayback = _isPlayingChannel && widget.catchupProgramme == null && isOnAir;
     final isPlayingProgramme = widget.isPlaying && (isReplay || isLivePlayback);
     final isFocused = _currentFocusColumn == FocusColumn.epg && index == _selEPGIndex;
-    final canReplay = _canReplayChannel && data.canReplayAt(now);
+    final canReplay = _canReplay(data, now);
     final fill = isFocused ? _focusFill : ((isOnAir || isReplay) ? const Color(0x24FFFFFF) : Colors.transparent);
     final startAt = data.startAt?.toLocal();
     final date = startAt != null && !DateUtils.isSameDay(startAt, now)
