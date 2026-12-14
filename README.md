@@ -1,141 +1,65 @@
-![logo](https://fastly.jsdelivr.net/gh/aiyakuaile/images/tv-flow.png)
+# EasyIPTV · 电视
 
-[![English](https://img.shields.io/badge/Language-English-blueviolet?style=for-the-badge)](README-en.md)
-[![简体中文](https://img.shields.io/badge/语言-简体中文-blueviolet?style=for-the-badge)](README.md)
+面向 Android TV 遥控器操作的 IPTV 播放器，安装后显示为「电视」。本分支基于 [aiyakuaile/easy_tv_live（极简 TV）](https://github.com/aiyakuaile/easy_tv_live) 二次开发，重点适配索尼 BRAVIA X9500G 和小米 MiTV-MFTR0。
 
-# 极简TV
+[原项目说明](https://github.com/aiyakuaile/easy_tv_live/blob/main/README.md) · [原项目贡献者](https://github.com/aiyakuaile/easy_tv_live/graphs/contributors) · [English](README-en.md)
 
-极简TV,一款轻量级，支持全平台及安卓电视大屏的IPTV播放器，简洁易用，欢迎下载体验！
+## 开始观看
 
-#### ⚠️破坏性变化
-> 受限于使用的开发框架限制，从v3.0版本开始，安卓平台仅支持`Android 7.0`以上版本，iOS平台仅支持`iOS 15.6`以上版本，MacOS平台仅支持`macOS 11.
-> 0`以上版本,低于此版本请安装v2.9.9版本。 其他平台请自行尝试。
-> 
-> 由于v3.0版本的系统兼容性的改变，为了不对老版本进行覆盖，也为了区分旧版本，v3.0启用新的产品logo图，并且和旧版本可以共存。
+1. 按菜单键打开「设置」，进入「IPTV订阅」，添加电视可以访问的 M3U 或 TXT 地址。TV 版预设的是开发环境的局域网地址，在其他网络中请换成自己的订阅。
+2. 按确认键打开频道列表。移动焦点即可浏览右侧节目单，按确认键才会换台。
+3. 想回看时，向右进入节目单，选择带「可回看」标签的节目并确认。全屏回看时按返回键即可回到同频道直播。
 
-#### TV源
-> 本应用自带的节目源，来源自[IPTV-ORG](https://github.com/iptv-org/iptv)这个项目，感谢此项目的开源与分享。
-同时自带节目源会每日7点和19点自动从[IPTV-ORG](https://github.com/iptv-org/iptv)中同步。本应用不对第三方订阅源的可访问性进行保证，推荐自行添加订阅源。
+节目单和回看分别依赖 XMLTV 数据和服务商的回看能力。只有节目单时可以浏览节目，但无法据此生成历史视频。
 
-#### 功能
+### M3U 示例
 
-- [x] 全平台支持的IPTV播放器
-- [x] 增加对.m3u文件的解析支持
-- [x] 增加对.txt文件的解析支持
-- [x] 支持切换字体和字体大小
-- [x] 支持使用Bing每日图片作为视频背景
-- [x] 相同频道自动合并，自动分组
-- [x] 支持数字换台
-- [x] 支持[Basic认证](https://github.com/aiyakuaile/easy_tv_live?tab=readme-ov-file#User-Agent)请求订阅源(v2.9.1新增)
-- [x] 支持添加本地文件为订阅源(v2.9.5新增)
-- [x] 远程配置数据源(v2.9.6新增)
-- [x] 支持自定义[User-Agent](https://github.com/aiyakuaile/easy_tv_live?tab=readme-ov-file#User-Agent)(v2.9.7新增)
+将示例地址换成有权使用的服务地址。用 `x-tvg-url` 指定节目单，让频道的 `tvg-id` 与 XMLTV 的频道 ID 对应。刷新 M3U 订阅时会同步更新节目单。
 
-### TV版交互
-
-⬆️上键：切换频道
-
-⬇️下键：切换频道
-
-- 全屏直播时，左右键不执行操作。
-- 全屏回看时，左键后退、右键前进。单击移动 5 秒，双击跳转 30 秒，连续单击或长按可持续移动进度条。按返回键或在频道列表确认当前频道，可切回同频道直播。
-- 菜单键：从播放画面进入设置。
-- 频道列表无操作时默认 30 秒后收起，可在「设置 → 实验设置」调整。
-
-🆗ok键：确认操作、显示频道列表
-
-### 非TV版交互
-![image_4](https://raw.githubusercontent.com/aiyakuaile/easy_tv_live/main/img_4.png)
-
-### 远程配置功能
->支持远程配置的字段，您可以前往[极简TV远程配置项](https://aiyakuaile.github.io/tv-setting)页面进行设置。
-设置完成后，您可以点击页面下方的`下载数据`或者`复制Json`按钮。
-> 
-> 拿到Json数据后，您可以在Github或Gitee(码云)新建一个仓库，将Json数据上传到仓库后，获取到上传过文件的Raw链接。
->
-> 在添加远程配置链接之前，请先在浏览器尝试，确定链接是可以正常请求和返回Json数据的。
->
-> 之后在应用的设置页面，`远程配置`一栏中添加此链接。
->
-> TV端可以通过扫码推送添加后，程序会自动应用配置。其他端粘贴链接后，点击`应用远程配置`按钮，即可完成。
-> >直接修改Json数据是不会生效的，当需要覆盖应用的设置时，Json字段中的`dtaId`必须改变。如果你使用的是[极简TV远程配置项](https://aiyakuaile.github.io/tv-setting)
-来生成的Json数据的，则无需担心，程序会自动修改`dtaId`
-
-
-### User-Agent
-订阅源支持自定义User-Agent，程序会默认解析m3u文件中，如下格式的User-Agent设置
+```m3u
+#EXTM3U x-tvg-url="https://example.com/guide.xml.gz"
+#EXTINF:-1 tvg-id="demo.hd" tvg-name="示例频道" group-title="本地",示例频道 HD
+https://example.com/live/demo/index.m3u8
 ```
-#UA-Hint: 请将 User-Agent 设置为 okHttp/Mod-1.0.0 ，否则无法观看
+
+订阅地址可通过 `ua` 指定 User-Agent，通过 `tl` 设置显示名称。含账号或临时令牌的播放列表请保存在本地。
+
+## 遥控器
+
+| 场景 | 按键 | 操作 |
+| --- | --- | --- |
+| 全屏直播 | 上下键、频道加减键 | 跨分类循环换台 |
+| 全屏直播 | 数字键 | 输入频道号换台 |
+| 全屏直播 | 左右键 | 不切换播放源 |
+| 全屏播放 | 确认键 / 菜单键 | 打开频道列表 / 打开设置 |
+| 频道列表 | 左右键 | 在分类、频道和节目单之间移动 |
+| 频道列表 | 上下键 | 在当前分类内循环，切回分类时恢复上次焦点 |
+| 频道列 | 菜单键 | 展开该频道的画幅选项，可选原生、16:9 或 4:3 |
+| 全屏回看 | 左右键 | 单击移动 5 秒，双击移动 30 秒，长按连续移动 |
+| 全屏回看 | 返回键 | 返回同频道直播 |
+
+确认换台或开始回看后，列表自动收起。默认闲置 30 秒也会收起，可在「设置 → 实验设置」调整。
+
+## 播放与缓存
+
+- **启动与换台**　优先读取已缓存的频道列表。索尼 MT5893 播放路径并行请求 HLS 数据和准备硬件解码器，换台时用黑屏遮住旧画面，等待新频道首帧。
+- **节目单**　将 XMLTV 数据建立为按频道读取的二进制索引，减少打开列表时的解析和内存开销。实现见 [EPG 索引](lib/util/epg_index.dart) 和 [缓存管理](lib/util/epg_util.dart)。
+- **桌面预览**　直播首帧后在本机保存最近频道、播放地址和 User-Agent，再异步补充节目单。回看不会覆盖直播记录。[只读接口](android/app/src/main/kotlin/com/aiyakuaile/tvlive/LastLiveProvider.kt) 仅允许同签名的 `com.aiyakuaile.easyhome` 读取。独立使用播放器无需安装轻桌面。
+
+## 构建 Android TV 版
+
+准备 Flutter、JDK 17 和 Android SDK 36。TV 界面由编译参数 `isTV=true` 启用。
+
+```sh
+flutter pub get
+flutter test
+flutter build apk --debug --dart-define=isTV=true
 ```
-> 如果无法正常解析出User-Agent，请按照如何格式配置订阅源：
-> ```
-> https://xxxxxxxxxxxxx.m3u?ua=okHttp/Mod-1.0.0
-> ```
-> 如果订阅源已经有其他参数了，请按照如下格式添加：
-> ```
-> https://xxxxxxxxxxxxx.m3u?other=123&ua=okHttp/Mod-1.0.0
-> ```
-> 最后把修改后的订阅源添加到App中。应用解析到User-Agent后，会有一个toast提示，如：`User-Agent=okHttp/Mod-1.0.0`
 
-### 自定义订阅源的显示标题
-订阅源支持自定义显示标题，需要按照以下方式进行配置
- ```
- https://xxxxxxxxxxxxx.m3u?tl=自定义标题
-  > 或者
- https://xxxxxxxxxxxxx.m3u?other=123&tl=自定义标题
- ```
+调试包位于 `build/app/outputs/flutter-apk/app-debug.apk`。连接模拟器或电视后，可用 `flutter run --dart-define=isTV=true` 调试。X9500G 的 32 位精简 Profile 包可用 [专用脚本](tool/build_x9500g_lite.sh) 构建。
 
-### Basic认证
-订阅源支持Basic认证请求，请求格式如下
-```
-https://username:password@xxxxxxxxx.m3u
-例如：https://aiyakuaile:a123456@baidu.com/easy_tv_live/live.m3u
-```
-### 字体
-支持切换的字体需要使用[easy_tv_font](https://github.com/aiyakuaile/easy_tv_font)这个项目,
-您如果想要添加其他字体，请按照这个项目的提示进行操作。
+## 来源与许可
 
-> ios 支持12.0+以上版本，下载ipa后需要自行签名安装，例如：爱思助手,轻松签,巨魔等
+感谢 [aiyakuaile](https://github.com/aiyakuaile) 和极简 TV 的所有贡献者。本分支修改了电视界面、遥控器交互、播放链路、节目单缓存、回看和桌面预览。其他平台的说明和发布包请参阅[原项目](https://github.com/aiyakuaile/easy_tv_live)。原项目还提供[远程配置工具](https://aiyakuaile.github.io/tv-setting)和[字体项目](https://github.com/aiyakuaile/easy_tv_font)，其公共频道列表来自 [IPTV-org](https://github.com/iptv-org/iptv)。
 
-> 如果添加的直播源是ipv6地址，请先确认您当前的网络是否可以正常访问ipv6地址
-> [ipv6测试地址](https://v6t.ipip.net/)
-
-## 预览
-
-![image_2](https://raw.githubusercontent.com/aiyakuaile/easy_tv_live/main/img_2.jpeg)
-
-![image_1](https://raw.githubusercontent.com/aiyakuaile/easy_tv_live/main/img_1.jpeg) | ![image_3](https://raw.githubusercontent.com/aiyakuaile/easy_tv_live/main/img_3.jpeg)
----|---
-
-
-## 赞助
-为了方便统计打赏名单，推荐使用微信扫一扫直接赞赏，感谢您的支持！
-
-<img src="https://fastly.jsdelivr.net/gh/aiyakuaile/images/appreciate.png" alt="微信赞赏" width="300">
-
-
-## 贡献
-
-<a href="https://github.com/aiyakuaile/easy_tv_live/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=aiyakuaile/easy_tv_live" />
-</a>
-
-## Star History
-<picture>
-  <source
-    media="(prefers-color-scheme: dark)"
-    srcset="
-      https://api.star-history.com/svg?repos=aiyakuaile/easy_tv_live&type=Date&theme=dark
-    "
-  />
-  <source
-    media="(prefers-color-scheme: light)"
-    srcset="
-      https://api.star-history.com/svg?repos=aiyakuaile/easy_tv_live&type=Date
-    "
-  />
-  <img
-    alt="Star History Chart"
-    src="https://api.star-history.com/svg?repos=aiyakuaile/easy_tv_live&type=Date"
-  />
-</picture>
+本分支沿用原项目的 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可，要求署名、非商业使用并以相同方式共享。详见 [LICENSE](LICENSE)。

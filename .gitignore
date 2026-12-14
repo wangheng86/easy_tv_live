@@ -46,3 +46,6 @@ app.*.map.json
 /android/app/release
 /windows/out
 /windows/.vs
+
+# Local subscription may contain private stream credentials
+/EasyIPTV.m3u

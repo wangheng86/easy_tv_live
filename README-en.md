@@ -1,3 +1,13 @@
+# EasyIPTV for Android TV
+
+This fork of [EasyTV by aiyakuaile](https://github.com/aiyakuaile/easy_tv_live) adapts the remote controls, channel guide, catch-up playback and native playback pipeline for Sony BRAVIA X9500G and Xiaomi MiTV-MFTR0. It also exposes a signature-protected last-live preview for EasyHome. See the [current TV guide](README.md) and [CC BY-NC-SA 4.0 license](LICENSE).
+
+Build with `flutter build apk --debug --dart-define=isTV=true`. Open IPTV subscriptions in Settings and replace the development LAN feed with your own accessible playlist.
+
+## Upstream EasyTV documentation
+
+The following documentation describes the upstream app. Its default feeds, screenshots and releases may differ from this fork.
+
 ![logo](https://fastly.jsdelivr.net/gh/aiyakuaile/images/tv-flow.png)
 
 [![English](https://img.shields.io/badge/Language-English-blueviolet?style=for-the-badge)](README-en.md)
