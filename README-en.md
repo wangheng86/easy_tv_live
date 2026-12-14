@@ -4,6 +4,14 @@ This fork of [EasyTV by aiyakuaile](https://github.com/aiyakuaile/easy_tv_live) 
 
 Build with `flutter build apk --debug --dart-define=isTV=true`. Open IPTV subscriptions in Settings and replace the development LAN feed with your own accessible playlist.
 
+## TV controls in action
+
+![Channel 86 keeps playing while the guide follows the focus to channel 87](docs/screenshots/channel-guide.png)
+
+The white highlight follows the remote. The equalizer stays beside the channel you are watching. Press OK to tune, or move right to [choose an earlier programme](docs/screenshots/catchup.png). During [catch-up playback](docs/screenshots/seek.png), press Back to return to live TV. Press Menu on a channel row to [adjust its aspect ratio](docs/screenshots/aspect-ratio.png).
+
+Screenshots captured on an Android TV API 34 ARM64 emulator at 1920 × 1080. Broadcast footage and logos belong to their respective owners.
+
 ## Upstream EasyTV documentation
 
 The following documentation describes the upstream app. Its default feeds, screenshots and releases may differ from this fork.
