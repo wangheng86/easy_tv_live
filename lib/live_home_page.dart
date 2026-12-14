@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:easy_tv_live/provider/download_provider.dart';
@@ -209,6 +210,46 @@ class _LiveHomePageState extends State<LiveHomePage> {
     if (!identical(_pendingFirstFrame, elapsed)) return;
     _pendingFirstFrame = null;
     TvPerformance.playbackReady(elapsed, channel: _channelSerialNum, frame: frame);
+    if (Platform.isAndroid && _catchup == null) {
+      unawaited(_saveLivePreview(_playRequest));
+    }
+  }
+
+  // Publish only after a real first frame. EPG work stays off the tune path.
+  Future<void> _saveLivePreview(int request) async {
+    final channel = _currentChannel;
+    final sources = channel?.urls;
+    if (channel == null || sources == null || sources.isEmpty) return;
+    final snapshot = <String, Object?>{
+      'station': channel.title,
+      'source': sources[_sourceIndex < sources.length ? _sourceIndex : 0],
+      'agent': _channelListModel?.uaHint,
+    };
+    const bridge = MethodChannel('easyiptv/playback');
+    try {
+      await bridge.invokeMethod<void>('saveLivePreview', jsonEncode(snapshot));
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (!_isCurrentPlayback(request)) return;
+      final rows = (await EpgUtil.getEpg(channel))?.epgData;
+      if (!_isCurrentPlayback(request) || rows == null) return;
+      final now = DateTime.now();
+      DateTime? local(String? time) =>
+          time == null ? null : DateTime.tryParse('${now.toIso8601String().substring(0, 10)}T$time');
+      final guide = <List<Object>>[];
+      for (final row in rows) {
+        final start = row.startAt ?? local(row.start);
+        var end = row.endAt ?? local(row.end);
+        if (start == null || end == null || row.title == null) continue;
+        if (end.isBefore(start)) end = end.add(const Duration(days: 1));
+        if (end.isBefore(now.subtract(const Duration(hours: 12)))) continue;
+        guide.add([start.millisecondsSinceEpoch, end.millisecondsSinceEpoch, row.title!]);
+        if (guide.length >= 180) break;
+      }
+      snapshot['guide'] = guide;
+      await bridge.invokeMethod<void>('saveLivePreview', jsonEncode(snapshot));
+    } catch (error) {
+      LogUtil.v('直播预览同步失败：${error.runtimeType}');
+    }
   }
 
   void _onNativeFirstFrame(SonyTvFirstFrame frame) {

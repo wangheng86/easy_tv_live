@@ -33,12 +33,20 @@
         </intent>
     </queries>
 
+    <permission android:name="com.aiyakuaile.tvlive.READ_LAST_LIVE"
+        android:protectionLevel="signature" />
+
     <application
         android:label="电视"
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/easyiptv_icon"
         android:banner="@drawable/easyiptv_tv_banner">
+        <provider
+            android:name=".LastLiveProvider"
+            android:authorities="com.aiyakuaile.tvlive.preview"
+            android:exported="true"
+            android:permission="com.aiyakuaile.tvlive.READ_LAST_LIVE" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

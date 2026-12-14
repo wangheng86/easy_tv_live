@@ -29,6 +29,14 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "easyiptv/playback").setMethodCallHandler { call, result ->
             when (call.method) {
                 "usesNativeVideoSurface" -> result.success(usesNativeVideoSurface)
+                "saveLivePreview" -> {
+                    val snapshot = call.arguments as? String
+                    getSharedPreferences("last_live", MODE_PRIVATE).edit()
+                        .putString("snapshot", snapshot).apply()
+                    contentResolver.notifyChange(android.net.Uri.parse(
+                        "content://com.aiyakuaile.tvlive.preview/last"), null)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
