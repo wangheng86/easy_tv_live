@@ -134,6 +134,11 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
   Future<void> _loadEPGMsg({bool debounce = true}) async {
     final channel = _highlightedChannel;
     final request = ++_epgRequest;
+    final cached = channel == null ? null : EpgUtil.cachedEpg(channel);
+    if (channel != null && cached != null) {
+      _showSchedule(channel, cached, request);
+      return;
+    }
     setState(() {
       _epgData = [];
       _nextProgrammeBoundary = null;
@@ -142,10 +147,18 @@ class _TVChannelDrawerPageState extends State<TVChannelDrawerPage> {
     });
     if (channel == null) return;
 
-    if (debounce) await Future<void>.delayed(const Duration(milliseconds: 150));
+    final schedule = await EpgUtil.getEpg(
+      channel,
+      beforeNetworkLookup: !debounce ? null : () async {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        return mounted && request == _epgRequest;
+      },
+    );
     if (!mounted || request != _epgRequest) return;
-    final schedule = await EpgUtil.getEpg(channel);
-    if (!mounted || request != _epgRequest) return;
+    _showSchedule(channel, schedule, request);
+  }
+
+  void _showSchedule(Channel channel, EpgModel? schedule, int request) {
     setState(() {
       _epgData = schedule?.epgData ?? [];
       _updateProgrammeBoundary(_clock.value);

@@ -14,6 +14,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.media3.common.AudioAttributes
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -48,6 +49,7 @@ import kotlin.math.abs
 @UnstableApi
 internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, private val launchCache: SonyLiveLaunchCache?, private val fccEnabled: Boolean, private val measureMotion: Boolean = false, traceInput: Boolean = false) {
     private companion object {
+        const val SONY_LIVE_START_MS = 500
         const val BUFFER_TARGET_BYTES = 96 * 1024 * 1024
         const val BACKGROUND_RELEASE_MS = 10_000L
     }
@@ -111,7 +113,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
     private var pendingPresentation: Runnable? = null
     private var reportedVideoSize = VideoSize.UNKNOWN
     private var playerReused = false
-    private var catchup = false
+    @Volatile private var catchup = false
     private var source: Source? = null
     private var inBackground = false
     private var wantsPlayback = true
@@ -542,8 +544,25 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
 
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? {
-                return startClock?.createAudioSink(context,enableFloatOutput,enableAudioOutputPlaybackParams)
-                    ?: super.buildAudioSink(context,enableFloatOutput,enableAudioOutputPlaybackParams)
+                startClock?.let { return it.createAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams) }
+                if (defaultBufferForBenchmark) {
+                    return super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+                }
+                val sizes = DefaultAudioSink.AudioTrackBufferSizeProvider.DEFAULT
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioTrackBufferSizeProvider { minimum, encoding, mode, frameSize, rate, bitrate, maxSpeed ->
+                        // On MT5893, the default PCM buffer delays the audio clock after a live tune.
+                        // Round up to whole frames, respecting the device minimum and an 83 ms floor.
+                        if (!catchup && mode == DefaultAudioSink.OUTPUT_MODE_PCM && frameSize > 0) {
+                            val frames = maxOf((minimum + frameSize - 1) / frameSize, rate / 12)
+                            Log.i("TV_PERF", "live_pcm_buffer frames=$frames rate=$rate")
+                            frames * frameSize
+                        } else {
+                            sizes.getBufferSizeInBytes(minimum, encoding, mode, frameSize, rate, bitrate, maxSpeed)
+                        }
+                    }.build()
             }
 
             override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
@@ -553,25 +572,36 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
             .experimentalSetEnableMediaCodecVideoRendererPrewarming(false)
         val buffers = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
         allocator = buffers
-        val loadControl = DefaultLoadControl.Builder().setAllocator(buffers)
-        if (!defaultBufferForBenchmark) {
-            loadControl.setTargetBufferBytes(BUFFER_TARGET_BYTES)
-
-        }
-        Log.i("TV_PERF", "buffer_target bytes=${if (defaultBufferForBenchmark) "auto" else BUFFER_TARGET_BYTES}")
-        val loadPolicy = if (startClock == null || defaultBufferForBenchmark) loadControl.build() else
-            object : DefaultLoadControl(buffers, DEFAULT_MIN_BUFFER_MS, DEFAULT_MIN_BUFFER_MS,
-                DEFAULT_MAX_BUFFER_MS, DEFAULT_MAX_BUFFER_MS, 180, 180,
-                DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS, DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+        val sony = startClock == null
+        val startMs = if (sony) DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS else 180
+        val loadPolicy = if (defaultBufferForBenchmark) {
+            DefaultLoadControl.Builder().setAllocator(buffers).build()
+        } else {
+            object : DefaultLoadControl(
+                buffers, DEFAULT_MIN_BUFFER_MS,
+                if (sony) DEFAULT_MIN_BUFFER_FOR_LOCAL_PLAYBACK_MS else DEFAULT_MIN_BUFFER_MS,
+                DEFAULT_MAX_BUFFER_MS, DEFAULT_MAX_BUFFER_MS, startMs, startMs,
+                DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                if (sony) DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_FOR_LOCAL_PLAYBACK_MS
+                else DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                 BUFFER_TARGET_BYTES, DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS,
-                DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS, DEFAULT_BACK_BUFFER_DURATION_MS,
+                if (sony) DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS_FOR_LOCAL_PLAYBACK
+                else DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS, DEFAULT_BACK_BUFFER_DURATION_MS,
                 DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME, emptyMap()) {
                 override fun shouldStartPlayback(parameters: androidx.media3.exoplayer.LoadControl.Parameters): Boolean {
-                    if (startClock.target != null && parameters.bufferedDurationUs >=
+                    if (startClock == null) {
+                        // Only shorten Sony live startup. Replay and recovery use Media3 defaults.
+                        if (!catchup && !parameters.rebuffering &&
+                            Util.getPlayoutDurationForMediaDuration(parameters.bufferedDurationUs, parameters.playbackSpeed) >=
+                                SONY_LIVE_START_MS * 1000L) return true
+                    } else if (startClock.target != null && parameters.bufferedDurationUs >=
                         (if (parameters.rebuffering) 180_000L else 60_000L)) return true
                     return super.shouldStartPlayback(parameters)
                 }
             }
+        }
+        Log.i("TV_PERF", "buffer_target bytes=${if (defaultBufferForBenchmark) "auto" else BUFFER_TARGET_BYTES}" +
+            if (startClock == null && !defaultBufferForBenchmark) " liveStartMs=$SONY_LIVE_START_MS" else "")
         return ExoPlayer.Builder(appContext, renderers).setLoadControl(loadPolicy).build().apply {
             setAudioAttributes(
                 AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
@@ -656,6 +686,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                 override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long,
                     elapsedSinceLastFeedMs: Long) {
                     if (measureMotion) Log.i("ZapClock","underrun r=$request gapMs=$elapsedSinceLastFeedMs")
+                    if (startClock == null) Log.w("TV_PERF", "audio_underrun request=$request gapMs=$elapsedSinceLastFeedMs")
                 }
 
                 override fun onLoadStarted(

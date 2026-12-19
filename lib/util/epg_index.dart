@@ -37,7 +37,7 @@ class EpgIndex {
   final DateTime? _lastProgrammeEnd;
   // Caches made before XMLTV display names were indexed lack this metadata.
   final Map<String, String?>? _displayNames;
-  final _schedules = <String, Future<List<EpgData>>>{};
+  final _schedules = <String, FutureOr<List<EpgData>>>{};
   Future<void> _pendingRead = Future.value();
   bool _readFailed = false;
 
@@ -45,30 +45,55 @@ class EpgIndex {
 
   bool covers(DateTime time) => _lastProgrammeEnd?.isAfter(time) ?? false;
 
-  Future<List<EpgData>> programmesFor(Channel channel) async {
+  Set<String> _candidateIds(Channel channel) {
     final names = [channel.tvgName, channel.title];
-    final candidates = <String>{
+    return <String>{
       ?channel.id,
       for (final name in names) ?_displayNames?[name?.trim().toLowerCase()],
       // Some guides put a channel's name directly in programme@channel.
       ...names.whereType<String>(),
     };
-    for (final id in candidates) {
+  }
+
+  List<EpgData>? _cachedProgrammesFor(Channel channel) {
+    for (final id in _candidateIds(channel)) {
+      if (!_blocks.containsKey(id)) {
+        final rows = _programmes[id];
+        if (rows != null && rows.isNotEmpty) return rows;
+        continue;
+      }
+      // A higher-priority ID still loading must win over any name match.
+      final rows = _schedules[id];
+      if (rows is! List<EpgData> || rows.isEmpty) return null;
+      _schedules.remove(id);
+      _schedules[id] = rows;
+      return rows;
+    }
+    return null;
+  }
+
+  Future<List<EpgData>> programmesFor(Channel channel) async {
+    for (final id in _candidateIds(channel)) {
       final schedule = await _schedule(id);
       if (schedule.isNotEmpty) return schedule;
     }
     return const [];
   }
 
-  Future<List<EpgData>> _schedule(String name) {
+  FutureOr<List<EpgData>> _schedule(String name) {
     final block = _blocks[name];
     if (block == null) {
-      return Future.value(_programmes[name] ?? const []);
+      return _programmes[name] ?? const <EpgData>[];
     }
     final existing = _schedules.remove(name);
     if (existing != null) return _schedules[name] = existing;
     if (_schedules.length >= 8) _schedules.remove(_schedules.keys.first);
-    return _schedules[name] = _readSchedule(block);
+    final pending = _readSchedule(block);
+    _schedules[name] = pending;
+    return pending.then((rows) {
+      if (identical(_schedules[name], pending)) _schedules[name] = rows;
+      return rows;
+    });
   }
 
   Future<List<EpgData>> _readSchedule(_ChannelBlock block) async {

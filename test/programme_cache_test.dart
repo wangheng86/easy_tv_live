@@ -4,13 +4,16 @@ import 'dart:io';
 import 'package:easy_tv_live/entity/play_channel_list_model.dart';
 import 'package:easy_tv_live/entity/sub_scribe_model.dart';
 import 'package:easy_tv_live/generated/l10n.dart';
+import 'package:easy_tv_live/provider/theme_provider.dart';
+import 'package:easy_tv_live/tv/tv_channel_drawer_page.dart';
 import 'package:easy_tv_live/util/epg_util.dart';
 import 'package:easy_tv_live/util/m3u_util.dart';
 import 'package:easy_tv_live/util/source_cache.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 // Used to install the test store for SpUtil, which provides the dependency.
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences/shared_preferences.dart';
@@ -232,6 +235,74 @@ https://video.example/ambiguous
     },
   );
 
+  testWidgets('TV drawer shows a cached schedule on the next frame', (
+    tester,
+  ) async {
+    addTearDown(EpgUtil.resetEPGXML);
+    final channels = [
+      Channel(id: 'a', title: '频道甲', serialNum: 1),
+      Channel(id: 'b', title: '频道乙', serialNum: 2),
+    ];
+    await tester.runAsync(() async {
+      await cacheDirectory();
+      const url = 'https://guide.example/test.xml';
+      const xml = """
+      <tv>
+        <programme channel="a" start="20260101000000 +0000" stop="20990101000000 +0000"><title>甲节目</title></programme>
+        <programme channel="b" start="20260101000000 +0000" stop="20990101000000 +0000"><title>乙节目</title></programme>
+      </tv>""";
+      final index = await EpgIndex.parse(
+        Uint8List.fromList(utf8.encode(xml)),
+        Uri.parse(url),
+      );
+      const disk = SourceCache('epg-index-v1');
+      expect(await disk.write(url, index.encode()), isTrue);
+      EpgUtil.loadEPGXML(url);
+      for (final channel in channels) {
+        expect(await EpgUtil.getEpg(channel), isNotNull);
+      }
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChangeNotifierProvider(
+          create: (_) => ThemeProvider(),
+          child: Scaffold(
+            body: TVChannelDrawerPage(
+              channelCursors: {},
+              channelListModel: PlayChannelListModel(
+                playList: [PlayModel(group: '分组', channel: channels)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('甲节目'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.text('正在加载节目单'), findsNothing);
+    expect(find.text('乙节目'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.text('甲节目'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('an abandoned channel never starts a fallback HTTP lookup', () async {
+    EpgUtil.resetEPGXML();
+    var checks = 0;
+    final result = await EpgUtil.getEpg(
+      Channel(title: '测试台'),
+      beforeNetworkLookup: () async {
+        checks++;
+        return false;
+      },
+    );
+    expect(checks, 1);
+    expect(result, isNull);
+  });
+
   test(
     'manual refresh downloads the same EPG URL again and retains the last valid guide',
     () async {
@@ -262,8 +333,16 @@ https://video.example/ambiguous
         EpgUtil.loadEPGXML(url);
         expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '旧节目');
 
+        final cached = await EpgUtil.getEpg(
+          Channel(id: 'news'),
+          beforeNetworkLookup: () async => fail('cached guide waited for HTTP'),
+        );
+        expect(cached?.epgData?.single.title, '旧节目');
+        expect(EpgUtil.cachedEpg(channel)?.epgData, same(cached?.epgData));
+
         response = xml('新节目');
         expect(await EpgUtil.refreshEPGXML(url), isTrue);
+        expect(EpgUtil.cachedEpg(channel), isNull);
         expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '新节目');
 
         response = '<tv></tv>';
@@ -271,6 +350,7 @@ https://video.example/ambiguous
         expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '新节目');
 
         EpgUtil.resetEPGXML();
+        expect(EpgUtil.cachedEpg(channel), isNull);
         expect(await EpgUtil.refreshEPGXML(url), isFalse);
         expect((await EpgUtil.getEpg(channel))?.epgData?.single.title, '新节目');
         expect(cacheControls, [null, 'no-cache', 'no-cache', 'no-cache']);

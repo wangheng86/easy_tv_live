@@ -34,6 +34,7 @@ class EpgUtil {
   static const _freshFor = Duration(hours: 4);
   static final _epgCache = <String, EpgModel>{};
   static Future<EpgIndex?>? _xmlGuide;
+  static EpgIndex? _readyGuide;
   static Future<EpgChannelLogos?>? _channelLogos;
   static CancelToken? _fallbackRequest;
   static CancelToken? _guideRequest;
@@ -48,7 +49,17 @@ class EpgUtil {
     return _channelLogos;
   }
 
-  static Future<EpgModel?> getEpg(Channel? model) async {
+  static EpgModel? cachedEpg(Channel channel) {
+    _startGuideLoad();
+    final rows = _readyGuide?._cachedProgrammesFor(channel);
+    if (rows == null) return null;
+    return EpgModel(channelName: channel.title, epgData: rows);
+  }
+
+  static Future<EpgModel?> getEpg(
+    Channel? model, {
+    Future<bool> Function()? beforeNetworkLookup,
+  }) async {
     if (model == null) return null;
 
     _startGuideLoad();
@@ -83,6 +94,13 @@ class EpgUtil {
     final key = '$date-$channel';
     final cached = _epgCache.remove(key);
     if (cached != null) return _epgCache[key] = cached;
+    // Local XMLTV and cached daily schedules should never wait for the
+    // remote-control debounce. Only throttle a new per-channel HTTP request.
+    if (beforeNetworkLookup != null) {
+      if (!await beforeNetworkLookup() || request != _guideRequest) return null;
+      // A guide refresh or another lookup may have completed while waiting.
+      return getEpg(model);
+    }
     _fallbackRequest?.cancel();
     final cancel = CancelToken();
     _fallbackRequest = cancel;
@@ -159,7 +177,10 @@ class EpgUtil {
   static void _setGuide(Future<EpgIndex?> guide) {
     _closeGuide();
     _xmlGuide = guide;
-    _channelLogos = guide.then((value) => value?.logos);
+    _channelLogos = guide.then((value) {
+      if (identical(guide, _xmlGuide)) _readyGuide = value;
+      return value?.logos;
+    });
   }
 
   static List<String> _links(String url) => url
@@ -370,6 +391,7 @@ class EpgUtil {
   }
 
   static void _closeGuide() {
+    _readyGuide = null;
     final previous = _xmlGuide;
     if (previous != null) {
       unawaited(previous.then((guide) async => await guide?.close()));
