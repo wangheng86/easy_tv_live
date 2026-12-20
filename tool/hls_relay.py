@@ -275,21 +275,29 @@ class Relay:
                 self.counters['catalog_errors'] += 1
                 await asyncio.sleep(15)
 
-    def rewrite(self, record, *, uncached=False, channel_id=None):
+    def rewrite(self, record, *, uncached=False, channel_id=None, direct=False):
         lines = record.text.splitlines()
         segment_lifetime = RESOURCE_LIFETIME
         if uncached and '#EXT-X-ENDLIST' in lines:
             # A catch-up playlist can publish every segment at once without reloading.
             segment_lifetime += sum(map(float, SEGMENT_DURATION.findall(record.text)))
 
-        def replace(uri, playlist=False):
+        def replace(uri, playlist=False, *, segment=False):
             url = urljoin(record.base_url, uri)
             playlist = playlist or urlsplit(url).path.lower().endswith('.m3u8')
+            # Opt-in for live TS only. Keep keys, catch-up, init maps and other
+            # resources on the existing relay. Never emit a non-allowlisted URL.
+            if (direct and not uncached and segment and not playlist
+                    and urlsplit(url).path.lower().endswith('.ts')):
+                if not self.allowed_upstream(url):
+                    raise web.HTTPBadGateway(text='Unsupported live segment address')
+                return url
             prefix = 'hls' if playlist else 'media'
             suffix = '.m3u8' if playlist else ''
             lifetime = RESOURCE_LIFETIME if playlist else segment_lifetime
             token = self.remember_resource(url, uncached, channel_id, lifetime)
-            return f'{self.public_url}/{prefix}/{token}{suffix}'
+            mode = '?direct=1' if direct and playlist and not uncached else ''
+            return f'{self.public_url}/{prefix}/{token}{suffix}{mode}'
 
         result = []
         for line in lines:
@@ -297,7 +305,7 @@ class Relay:
                 child = line.startswith(('#EXT-X-MEDIA:', '#EXT-X-I-FRAME-STREAM-INF:', '#EXT-X-RENDITION-REPORT:'))
                 line = URI_ATTRIBUTE.sub(lambda match: replace(match[0], child), line)
             elif line.strip():
-                line = replace(line.strip(), bool(record.children))
+                line = replace(line.strip(), bool(record.children), segment=True)
             result.append(line)
         return '\n'.join(result) + '\n'
 
@@ -336,7 +344,8 @@ class Relay:
                 raise web.HTTPBadRequest(text='Invalid playback range')
             url += ('&' if '?' in url else '?') + 'playseek=' + seek
             return await self.serve_manifest(url, uncached=True)
-        return await self.serve_manifest(url, channel_id=channel_id)
+        return await self.serve_manifest(url, channel_id=channel_id,
+                                         direct=request.query.get('direct') == '1')
 
     def resource(self, request):
         token = request.match_info['token']
@@ -351,16 +360,17 @@ class Relay:
         self.resources.move_to_end(token)
         return url, uncached, channel_id
 
-    async def serve_manifest(self, url, *, uncached=False, channel_id=None):
+    async def serve_manifest(self, url, *, uncached=False, channel_id=None, direct=False):
         manifest, result = await self.get_manifest(url, uncached=uncached)
         self.touch_channel(channel_id)
-        return web.Response(text=self.rewrite(manifest, uncached=uncached, channel_id=channel_id),
+        return web.Response(text=self.rewrite(manifest, uncached=uncached, channel_id=channel_id, direct=direct),
                             content_type='application/vnd.apple.mpegurl',
                             headers={'Cache-Control': 'no-store', 'X-HLS-Cache': result})
 
     async def child(self, request):
         url, uncached, channel_id = self.resource(request)
-        return await self.serve_manifest(url, uncached=uncached, channel_id=channel_id)
+        return await self.serve_manifest(url, uncached=uncached, channel_id=channel_id,
+                                         direct=not uncached and request.query.get('direct') == '1')
 
     async def media(self, request):
         url, _, channel_id = self.resource(request)

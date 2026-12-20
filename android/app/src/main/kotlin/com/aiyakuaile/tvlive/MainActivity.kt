@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             event.keyCode in 19..20) {
+            sonyPlayback?.lastZapKeyMs = event.eventTime
             android.util.Log.i("TV_PERF", "zap_key down=${event.eventTime} code=${event.keyCode}")
         }
         return super.dispatchKeyEvent(event)
@@ -47,7 +48,10 @@ class MainActivity : FlutterActivity() {
             val launchCache = if (isMt5893 && source.isNotBlank() && codecs.isNotBlank()) {
                 SonyLiveLaunchCache(applicationContext, source, codecs)
             } else null
-            val playback = SonyTvPlayback(this, messenger, launchCache, fccEnabled = isXiaomiMftr0, measureMotion = intent.getBooleanExtra("measureZap", false), traceInput = intent.getBooleanExtra("traceZapInput", false))
+            val playback = SonyTvPlayback(this, messenger, launchCache, fccEnabled = isXiaomiMftr0,
+                sonyLiveClock = isMt5893 && Build.MANUFACTURER.equals("Sony", ignoreCase = true),
+                limitZapBuffer = intent.getBooleanExtra("limitZapBuffer", false),
+                measureMotion = intent.getBooleanExtra("measureZap", false), traceInput = intent.getBooleanExtra("traceZapInput", false))
             sonyPlayback = playback
             flutterEngine.platformViewsController.registry
                 .registerViewFactory("easyiptv/sony-tv-surface", playback.viewFactory)

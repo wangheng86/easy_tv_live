@@ -14,7 +14,6 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.SynchronousMediaCodecAdapter
 import androidx.media3.exoplayer.video.PlaceholderSurface
 import org.json.JSONArray
-import java.security.MessageDigest
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -50,6 +49,15 @@ internal class SonyVideoCodecPreparation(private val context: Context) : Synchro
     private var placeholder: PlaceholderSurface? = null
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "iptv-codec") }
     private var pending: Allocation? = null
+    private val channelNumbers = mutableMapOf<String, String>()
+    private val hlsPolicy by lazy {
+        SonyHlsPolicy(channelNumbers, context.getString(R.string.sony_manifest_relay),
+            context.getString(R.string.sony_segment_peers).split(',').map { it.trim() })
+    }
+
+    fun liveRoute(uri: String): SonyHlsPolicy.Route? =
+        if (recognizes(uri)) hlsPolicy.resolve(uri) else null
+
     private val formats by lazy {
         runCatching {
             val entries = context.assets.open("iptv_stream_formats.json")
@@ -64,23 +72,26 @@ internal class SonyVideoCodecPreparation(private val context: Context) : Synchro
                     }
                     for (field in listOf("url_sha256", "direct_url_sha256")) {
                         val hash = entry.optString(field)
-                        if (hash.isNotEmpty()) put(hash, mime)
+                        if (hash.isNotEmpty()) {
+                            put(hash, mime)
+                            if (field == "direct_url_sha256") channelNumbers[hash] = entry.getInt("number").toString()
+                        }
                     }
                 }
             }
         }.getOrElse { emptyMap() }
     }
 
-    private fun mimeFor(uri: String): String? {
-        val hash = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-        return formats[hash]
-    }
+    private fun mimeFor(uri: String): String? = lookupStreamMime(formats, uri)
 
     fun recognizes(uri: String): Boolean = mimeFor(uri) != null
 
     @Synchronized
     fun identify(uri: String?) { sourceUri = uri }
+
+    @Synchronized
+    fun canPrepareHevc(uri: String, previousMime: String?): Boolean =
+        previousMime == MimeTypes.VIDEO_H264 && configurations[uri]?.format?.sampleMimeType == MimeTypes.VIDEO_H265
 
     fun prepare(request: Int, uri: String, currentMime: String) {
         val targetMime = mimeFor(uri) ?: return
@@ -122,20 +133,20 @@ internal class SonyVideoCodecPreparation(private val context: Context) : Synchro
                 candidate.result.complete(null)
                 return@execute
             }
-            val dummy = runCatching {
+            val target = if (candidate.config.format.sampleMimeType == MimeTypes.VIDEO_H265) destination else runCatching {
                 placeholder ?: PlaceholderSurface.newInstance(context, false).also { placeholder = it }
             }.getOrNull()
-            if (dummy == null) {
+            if (target == null) {
                 runCatching { codec.release() }
                 candidate.result.complete(null)
                 return@execute
             }
             val config = candidate.config
-            val offscreen = MediaCodecAdapter.Configuration.createForVideoDecoding(
-                config.codecInfo, MediaFormat(config.mediaFormat), config.format, dummy, null,
+            val preparedConfig = MediaCodecAdapter.Configuration.createForVideoDecoding(
+                config.codecInfo, MediaFormat(config.mediaFormat), config.format, target, null,
             )
             val start = SystemClock.elapsedRealtime()
-            val adapter = runCatching { configure(codec, offscreen) }.getOrNull()
+            val adapter = runCatching { configure(codec, preparedConfig) }.getOrNull()
             Log.i("TV_PERF", "codec_early_config request=${candidate.allocation.request} " +
                 "ms=${SystemClock.elapsedRealtime() - start} ready=${adapter != null}")
             candidate.result.complete(adapter)
@@ -147,12 +158,30 @@ internal class SonyVideoCodecPreparation(private val context: Context) : Synchro
             override fun createCodec(configuration: MediaCodecAdapter.Configuration) = codec
         }.createAdapter(config)
 
+    // Copying a MediaFormat can reorder keys. Match typed values (including CSD
+    // bytes and HDR metadata), independent of the order in its debug string.
+    private fun sameMediaFormat(a: MediaFormat, b: MediaFormat): Boolean {
+        if (a.keys != b.keys || a.features != b.features) return false
+        if (a.features.any { a.getFeatureEnabled(it) != b.getFeatureEnabled(it) }) return false
+        return a.keys.all { key ->
+            val type = a.getValueTypeForKey(key)
+            type == b.getValueTypeForKey(key) && when (type) {
+                MediaFormat.TYPE_INTEGER, MediaFormat.TYPE_LONG, MediaFormat.TYPE_FLOAT ->
+                    a.getNumber(key) == b.getNumber(key)
+                MediaFormat.TYPE_STRING -> a.getString(key) == b.getString(key)
+                MediaFormat.TYPE_BYTE_BUFFER -> a.getByteBuffer(key) == b.getByteBuffer(key)
+                MediaFormat.TYPE_NULL -> true
+                else -> false
+            }
+        }
+    }
+
     private fun matches(candidate: Early, actual: MediaCodecAdapter.Configuration): Boolean {
         val cached = candidate.config
         val expectedData = cached.format.initializationData
         val actualData = actual.format.initializationData
         return candidate.destination === actual.surface && cached.codecInfo.name == actual.codecInfo.name &&
-            cached.mediaFormat.toString() == actual.mediaFormat.toString() &&
+            sameMediaFormat(cached.mediaFormat, actual.mediaFormat) &&
             expectedData.size == actualData.size &&
             expectedData.indices.all { expectedData[it].contentEquals(actualData[it]) }
     }
@@ -170,14 +199,19 @@ internal class SonyVideoCodecPreparation(private val context: Context) : Synchro
             early.also { early = null }
         } ?: return null
         if (!matches(candidate, actual)) {
-            abandon(candidate)
+            if (candidate.config.format.sampleMimeType == MimeTypes.VIDEO_H265) {
+                // Release the actual destination before the fallback can bind to it.
+                runCatching { candidate.result.join()?.release() }
+            } else abandon(candidate)
             return null
         }
         val adapter = candidate.result.join() ?: return null
         val output = actual.surface
         if (output != null && output.isValid) {
             try {
-                adapter.setOutputSurface(output)
+                if (candidate.config.format.sampleMimeType != MimeTypes.VIDEO_H265) {
+                    adapter.setOutputSurface(output)
+                }
                 Log.i("TV_PERF", "codec_early_config_used request=${candidate.allocation.request}")
                 return adapter
             } catch (_: Exception) {

@@ -36,13 +36,21 @@ if [[ "${PUB_OFFLINE:-0}" == 1 ]]; then
 else
   "$flutter_bin" pub get
 fi
-standard=build/app/outputs/flutter-apk/app-armeabi-v7a-profile.apk
-output="$project_root/build/app/outputs/flutter-apk/app-x9500g-lite-armeabi-v7a-profile.apk"
+mode="${X9500G_MODE:-profile}"
+[[ "$mode" == profile || "$mode" == release ]] || exit 2
+# Only for a private TV already signed with this workstation's local key.
+if [[ "$mode" == release && "${X9500G_LOCAL_SIGNING:-false}" == true ]]; then
+  sed 's/signingConfig = signingConfigs.release/signingConfig = signingConfigs.debug/' \
+    android/app/build.gradle > android/app/build.gradle.local
+  mv android/app/build.gradle.local android/app/build.gradle
+fi
+standard=build/app/outputs/flutter-apk/app-armeabi-v7a-$mode.apk
+output="$project_root/build/app/outputs/flutter-apk/app-x9500g-lite-armeabi-v7a-$mode.apk"
 baseline="${X9500G_BASELINE:-false}"
 if [[ "$baseline" == true ]]; then
-  output="$project_root/build/app/outputs/flutter-apk/app-x9500g-baseline-armeabi-v7a-profile.apk"
+  output="$project_root/build/app/outputs/flutter-apk/app-x9500g-baseline-armeabi-v7a-$mode.apk"
 fi
-"$flutter_bin" build apk --profile --no-pub --split-per-abi \
+"$flutter_bin" build apk "--$mode" --no-pub --split-per-abi \
   --target-platform android-arm --dart-define=isTV=true \
   --dart-define="sonyPlaybackBaseline=$baseline" \
   --dart-define="sonyPlaybackSamples=${X9500G_SAMPLES:-$baseline}"

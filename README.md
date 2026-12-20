@@ -72,7 +72,7 @@ https://example.com/live/demo/index.m3u8
 
 ## 播放与缓存
 
-- **启动与换台**　优先读取已缓存的频道列表。索尼 MT5893 播放路径并行请求 HLS 数据和准备硬件解码器，换台时用黑屏遮住旧画面，等待新频道首帧。
+- **启动与换台**　优先读取已缓存的频道列表。索尼 MT5893 播放路径并行请求 HLS 数据和准备硬件解码器，换台时用黑屏遮住旧画面，等待新频道首帧。详见[索尼换台策略、清单缓存和部署记录](docs/sony-hls-bplus.md)。
 - **节目单**　将 XMLTV 数据建立为按频道读取的二进制索引，减少打开列表时的解析和内存开销。实现见 [EPG 索引](lib/util/epg_index.dart) 和 [缓存管理](lib/util/epg_util.dart)。
 - **桌面预览**　直播首帧后在本机保存最近频道、播放地址和 User-Agent，再异步补充节目单。回看不会覆盖直播记录。[只读接口](android/app/src/main/kotlin/com/aiyakuaile/tvlive/LastLiveProvider.kt) 仅允许同签名的 `com.aiyakuaile.easyhome` 读取。独立使用播放器无需安装轻桌面。
 

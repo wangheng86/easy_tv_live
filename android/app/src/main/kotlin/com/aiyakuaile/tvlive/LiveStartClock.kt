@@ -19,9 +19,16 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import java.nio.ByteBuffer
 import kotlin.math.abs
 
-/** Short video-led join for live TS. All timing state is owned by ExoPlayer's playback thread. */
+/** Short video-led join for live TV. All timing state is owned by ExoPlayer's playback thread. */
 @UnstableApi
-internal class LiveStartClock(private val measure: Boolean, private val traceForItem: ((String?) -> FirstAccessTrace?)?, private val beforeFirstRelease: (String) -> Unit) {
+internal class LiveStartClock(
+    private val measure: Boolean,
+    private val hlgHint: (String?) -> Boolean,
+    private val uhdLeadUs: Long,
+    private val traceForItem: ((String?) -> FirstAccessTrace?)?,
+    private val beforeFirstRelease: (String) -> Unit,
+) {
+    @Volatile var directHevcTarget: String? = null
     @Volatile var target: String? = null
     @Volatile var catchupHandoffTarget: String? = null
     @Volatile private var playing = true
@@ -204,6 +211,21 @@ internal class LiveStartClock(private val measure: Boolean, private val traceFor
             private var streamId: String? = null
             private var markedCatchup: String? = null
 
+            override fun onInputFormatChanged(
+                holder: androidx.media3.exoplayer.FormatHolder,
+            ): androidx.media3.exoplayer.DecoderReuseEvaluation? {
+                val format = holder.format
+                val color = format?.colorInfo
+                if (format != null && color != null && format.sampleMimeType == "video/hevc" &&
+                    color.colorSpace == C.COLOR_SPACE_BT2020 && color.colorTransfer == Format.NO_VALUE &&
+                    color.lumaBitdepth == 10 && hlgHint(streamId)) {
+                    val hlg = color.buildUpon().setColorTransfer(C.COLOR_TRANSFER_HLG).build()
+                    holder.format = format.buildUpon().setColorInfo(hlg).build()
+                    if (measure) Log.i("TV_PERF","hlg_hint id=$streamId")
+                }
+                return super.onInputFormatChanged(holder)
+            }
+
             override fun onQueueInputBuffer(buffer: androidx.media3.decoder.DecoderInputBuffer) {
                 if (buffer.isKeyFrame) traceForItem?.invoke(streamId)?.sample(buffer)
                 super.onQueueInputBuffer(buffer)
@@ -233,6 +255,8 @@ internal class LiveStartClock(private val measure: Boolean, private val traceFor
 
             override fun onDisabled() {
                 reset(null)
+                // Leave the next live Surface free for the prepared HEVC decoder.
+                if (directHevcTarget != null && directHevcTarget == target) releaseCodec()
                 super.onDisabled()
             }
 
@@ -268,10 +292,10 @@ internal class LiveStartClock(private val measure: Boolean, private val traceFor
                 buffer: ByteBuffer?, bufferIndex: Int, bufferFlags: Int, sampleCount: Int, pts: Long,
                 decodeOnly: Boolean, last: Boolean, format: Format): Boolean {
                 val now = System.nanoTime()
-                // On this model, the UHD video plane's present fence trails submission by
+                // On MiTV-MFTR0, the UHD video plane's present fence trails submission by
                 // about 70ms. Compensate part of that measured delay once audio is advancing.
                 val displayLeadUs = if (active() && format.width >= 3840 && format.height >= 2160)
-                    55_000L else 0L
+                    uhdLeadUs else 0L
                 if (active() && !decodeOnly && !last && codec != null && originPts == C.TIME_UNSET) {
                     if (candidatePts == C.TIME_UNSET) {
                         candidatePts = pts

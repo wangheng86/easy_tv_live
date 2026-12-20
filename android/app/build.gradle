@@ -32,6 +32,8 @@ android {
         targetSdk = 35
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
+        resValue "string", "sony_manifest_relay", providers.gradleProperty("sonyManifestRelay").getOrElse("")
+        resValue "string", "sony_segment_peers", providers.gradleProperty("sonySegmentPeers").getOrElse("")
         manifestPlaceholders += [
             sonyStartupSource: providers.gradleProperty("sonyStartupSource").getOrElse(""),
             sonyStartupCodecs: providers.gradleProperty("sonyStartupCodecs").getOrElse("")
@@ -58,6 +60,11 @@ dependencies {
     // Match the Media3 version used by video_player_android 2.9.4.
     implementation "androidx.media3:media3-exoplayer:1.9.2"
     implementation "androidx.media3:media3-exoplayer-hls:1.9.2"
+    implementation "androidx.media3:media3-datasource-okhttp:1.9.2"
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "com.squareup.okhttp3:mockwebserver:4.12.0"
 }
 
 flutter {

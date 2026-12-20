@@ -27,6 +27,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -34,6 +35,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.hls.DefaultHlsDataSourceFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
@@ -47,7 +49,16 @@ import io.flutter.plugin.common.StandardMessageCodec
 import kotlin.math.abs
 
 @UnstableApi
-internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, private val launchCache: SonyLiveLaunchCache?, private val fccEnabled: Boolean, private val measureMotion: Boolean = false, traceInput: Boolean = false) {
+internal class SonyTvPlayback(
+    context: Context,
+    messenger: BinaryMessenger,
+    private val launchCache: SonyLiveLaunchCache?,
+    private val fccEnabled: Boolean,
+    private val sonyLiveClock: Boolean,
+    private val measureMotion: Boolean = false,
+    traceInput: Boolean = false,
+    private val limitZapBuffer: Boolean = false,
+) {
     private companion object {
         const val SONY_LIVE_START_MS = 500
         const val BUFFER_TARGET_BYTES = 96 * 1024 * 1024
@@ -63,13 +74,23 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
         val aspectRatio: Double? = null,
     )
 
+    var lastZapKeyMs = 0L
     private val appContext = context.applicationContext
     private val videoCodecPreparation =
         if (Build.VERSION.SDK_INT in 29..30) SonyVideoCodecPreparation(appContext) else null
     private val handoff = if (fccEnabled && Build.VERSION.SDK_INT >= 34) VideoHandoff(appContext.mainExecutor) else null
     private val traceDir = if (traceInput && fccEnabled) appContext.getExternalFilesDir(null)?.let { java.io.File(it, "input-trace-" + System.currentTimeMillis()).also { dir -> Log.i("ZapInput","dir=" + dir.absolutePath) } } else null
     @Volatile private var inputTrace: FirstAccessTrace? = null
-    private val startClock = if (fccEnabled) LiveStartClock(measureMotion, if (traceDir == null) null else { item -> inputTrace?.takeIf { item?.substringBefore('/') == it.id.toString() } }) { handoff?.beforeFirstRelease(it) } else null
+    private val startClock = if (fccEnabled || sonyLiveClock) {
+        LiveStartClock(
+            measure = measureMotion,
+            hlgHint = { item -> sonyLiveClock && immediateHls?.specifiesHlg(item) == true },
+            uhdLeadUs = if (fccEnabled) 55_000L else 0L,
+            traceForItem = if (traceDir == null) null else { item ->
+                inputTrace?.takeIf { item?.substringBefore('/') == it.id.toString() }
+            },
+        ) { handoff?.beforeFirstRelease(it) }
+    } else null
     private val resident = if (fccEnabled) ResidentVideoCodecs(appContext, if (traceDir == null) null else { -> inputTrace }) else null
     private var immediateTs: ImmediateLiveTs? = null
     private val liveOutputs = ArrayList<SurfaceView>(2)
@@ -98,7 +119,10 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
     private var outputUsed = false
     private var mediaSources: DefaultMediaSourceFactory? = null
     private var mediaSourceUserAgent: String? = null
-    private var immediateHls: SonyImmediateHls? = null
+    @Volatile private var immediateHls: SonyImmediateHls? = null
+    private var liveHttp: SonyLiveHttp? = null
+    private var liveTrace: SonyLiveTrace? = null
+    @Volatile private var zapBuffer: SonyZapBuffer? = null
     @Volatile private var request = -1
     private var mediaId: String? = null
     private var preloading: Source? = null
@@ -128,6 +152,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
     private var usingStartupHint = false
 
     private fun resetPresentation() {
+        zapBuffer = null
         pendingPresentation?.let(handler::removeCallbacks)
         pendingPresentation = null
         framePresented = false
@@ -399,6 +424,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
     ) {
         finishRebuffer("tune")
         if (!retry) submittedAt = SystemClock.elapsedRealtime()
+        val overlap = retireLiveDownloads(next.id)
         request = next.id
         streamRevision = selectionRevision
         handoff?.clear()
@@ -424,25 +450,38 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
             if (badgeRequest == null) badge?.clearBadge()
         }
         if (fccEnabled) Log.i("TV_PERF","zap_tune request=${next.id} channel=${next.serial} t=${SystemClock.elapsedRealtime()}")
-        submitTune(next, resume, retry, hint, uri, ts, early)
+        submitTune(next, resume, retry, hint, uri, ts, early, overlap)
     }
 
     private fun submitTune(next: Source, resume: Boolean, retry: Boolean, hint: SonyHlsStartupHint?,
-                           uri: Uri, ts: Boolean, early: ImmediateLiveTs?) {
-        val previousHls = immediateHls
+                           uri: Uri, ts: Boolean, early: ImmediateLiveTs?, overlap: SonyRequestOverlap?) {
         mediaId = null
         if (ts) resident?.beginSession() else if (liveSwitch) resident?.clear()
         liveSwitch = ts
         if (!retry) retryingResident = false
         if (fccEnabled) Log.i("TV_PERF","zap_source_submit request=${next.id}")
 
-        immediateHls = if (player != null && !resume && !retry && !next.catchup &&
-            hint == null && uri.path.orEmpty().endsWith(".m3u8", ignoreCase = true) &&
+        val isLiveHls = !next.catchup && uri.path.orEmpty().endsWith(".m3u8", ignoreCase = true)
+        // A fresh factory also covers cold start, preload, resume and unknown channels.
+        // A factory backed by a retired session must never enter the mediaSources cache.
+        val liveUpstream = if (sonyLiveClock && isLiveHls && uri.scheme in listOf("http", "https")) {
+            val trace: ((String) -> Unit)? = if (Log.isLoggable("TV_HTTP", Log.DEBUG)) {
+                { line -> Log.i("TV_PERF", "live_http_phase request=${next.id} $line") }
+            } else null
+            val calls = SonyLiveHttp(overlap, trace)
+            liveHttp = calls
+            val http = OkHttpDataSource.Factory(calls)
+                .setUserAgent(next.userAgent?.takeIf { it.isNotBlank() } ?: "ExoPlayer")
+            startupTrace?.let { http.setTransferListener(it) }
+            SonyLiveTransfers(DefaultDataSource.Factory(appContext, http), next.id)
+        } else null
+        immediateHls = if (player != null && !resume && !retry && isLiveHls && hint == null &&
             videoCodecPreparation?.recognizes(next.uri) == true
         ) {
-            SonyImmediateHls(uri, upstream(next.userAgent), next.id)
+            val hls = liveUpstream ?: DefaultHlsDataSourceFactory(upstream(next.userAgent))
+            val route = if (sonyLiveClock) videoCodecPreparation.liveRoute(next.uri) else null
+            SonyImmediateHls(uri, hls, next.id, route, lastZapKeyMs)
         } else null
-        previousHls?.discard()
         readyAt = null
         loadStartedAt = null
         decoderInitAt = null
@@ -461,12 +500,17 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
             videoSampleMime?.let { videoCodecPreparation?.prepare(next.id, next.uri, it) }
         }
         val active = player ?: createPlayer().also { player = it }
+        liveTrace = liveUpstream?.let { SonyLiveTrace(handler, active, allocator, it) }
         if (ts && liveFormats[next.uri]?.let { it != videoSampleMime } == true) {
             // A live zap discards the old GOP. Draining it to EOS delays acquisition of the new codec.
             active.stop()
         }
         val itemId = if (preloading != null) "live-launch" else if (fccEnabled) "${next.id}/$tuneGeneration" else next.id.toString()
-        startClock?.target = itemId.takeIf { ts }
+        startClock?.target = itemId.takeIf { ts || (sonyLiveClock && !next.catchup && !defaultBufferForBenchmark) }
+        startClock?.directHevcTarget = itemId.takeIf {
+            sonyLiveClock && !resume && !retry && !next.catchup &&
+                videoCodecPreparation?.canPrepareHevc(next.uri, videoSampleMime) == true
+        }
         startClock?.catchupHandoffTarget = itemId.takeIf { handoff != null && next.catchup }
         startClock?.allowPlayback(wantsPlayback, player)
         mediaId = itemId
@@ -474,8 +518,10 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
         usingStartupHint = hint != null
         val prefetched = immediateHls
         val factory = when {
-            hint != null -> HlsMediaSource.Factory(upstream(next.userAgent)).setPlaylistParserFactory(hint)
+            hint != null -> HlsMediaSource.Factory(liveUpstream ?: DefaultHlsDataSourceFactory(upstream(next.userAgent)))
+                .setPlaylistParserFactory(hint)
             prefetched != null -> HlsMediaSource.Factory(prefetched)
+            liveUpstream != null -> HlsMediaSource.Factory(liveUpstream)
             early != null -> {
                 DefaultMediaSourceFactory(DataSource.Factory { FccTsDataSource(early.createDataSource(), next.id) })
             }
@@ -542,6 +588,39 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                 out.add(clock.renderer(builder))
             }
 
+            override fun buildAudioRenderers(
+                context: Context, extensionRendererMode: Int,
+                mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean, audioSink: androidx.media3.exoplayer.audio.AudioSink,
+                eventHandler: Handler, eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
+                out: ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) {
+                if (!sonyLiveClock || videoCodecPreparation == null) {
+                    super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector,
+                        enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+                    return
+                }
+                var disablingLive = false
+                val factory = MediaCodecAdapter.Factory { config ->
+                    val codec = videoCodecPreparation.createAdapter(config)
+                    if (config.crypto == null && config.codecInfo.name == "OMX.MTK.AUDIO.DECODER.DSPMP2") {
+                        SonyMp2Flush(codec, measureMotion) { disablingLive }
+                    } else codec
+                }
+                out.add(object : androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(
+                    context, factory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
+                ) {
+                    override fun onDisabled() {
+                        disablingLive = startClock?.target != null
+                        try {
+                            super.onDisabled()
+                        } finally {
+                            disablingLive = false
+                        }
+                    }
+                })
+            }
+
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? {
                 startClock?.let { return it.createAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams) }
@@ -572,7 +651,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
             .experimentalSetEnableMediaCodecVideoRendererPrewarming(false)
         val buffers = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
         allocator = buffers
-        val sony = startClock == null
+        val sony = !fccEnabled
         val startMs = if (sony) DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS else 180
         val loadPolicy = if (defaultBufferForBenchmark) {
             DefaultLoadControl.Builder().setAllocator(buffers).build()
@@ -588,20 +667,29 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                 if (sony) DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS_FOR_LOCAL_PLAYBACK
                 else DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS, DEFAULT_BACK_BUFFER_DURATION_MS,
                 DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME, emptyMap()) {
+                override fun shouldContinueLoading(parameters: androidx.media3.exoplayer.LoadControl.Parameters): Boolean {
+                    if (!super.shouldContinueLoading(parameters)) return false
+                    val window = zapBuffer ?: return true
+                    return !window.deferNextLoad(
+                        SystemClock.elapsedRealtime(), parameters.bufferedDurationUs,
+                        parameters.playWhenReady, parameters.rebuffering, parameters.playbackSpeed,
+                    )
+                }
+
                 override fun shouldStartPlayback(parameters: androidx.media3.exoplayer.LoadControl.Parameters): Boolean {
-                    if (startClock == null) {
+                    if (sony) {
                         // Only shorten Sony live startup. Replay and recovery use Media3 defaults.
                         if (!catchup && !parameters.rebuffering &&
                             Util.getPlayoutDurationForMediaDuration(parameters.bufferedDurationUs, parameters.playbackSpeed) >=
                                 SONY_LIVE_START_MS * 1000L) return true
-                    } else if (startClock.target != null && parameters.bufferedDurationUs >=
+                    } else if (startClock?.target != null && parameters.bufferedDurationUs >=
                         (if (parameters.rebuffering) 180_000L else 60_000L)) return true
                     return super.shouldStartPlayback(parameters)
                 }
             }
         }
         Log.i("TV_PERF", "buffer_target bytes=${if (defaultBufferForBenchmark) "auto" else BUFFER_TARGET_BYTES}" +
-            if (startClock == null && !defaultBufferForBenchmark) " liveStartMs=$SONY_LIVE_START_MS" else "")
+            if (sony && !defaultBufferForBenchmark) " liveStartMs=$SONY_LIVE_START_MS sonyLiveClock=$sonyLiveClock" else "")
         return ExoPlayer.Builder(appContext, renderers).setLoadControl(loadPolicy).build().apply {
             setAudioAttributes(
                 AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
@@ -643,14 +731,17 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                     if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) {
                         if (player.playbackState == Player.STATE_READY && readyAt == null) {
                             readyAt = SystemClock.elapsedRealtime()
+                            liveTrace?.snapshot("ready")
                             if (fccEnabled) Log.i("ZapMotion","ready r=$request t=$readyAt buffered=${player.totalBufferedDuration}")
                         }
                         if (frameRendered && !inBackground && player.playWhenReady &&
                             player.playbackState == Player.STATE_BUFFERING
                         ) {
                             if (rebufferAt == null) {
+                                zapBuffer = null
                                 rebufferAt = SystemClock.elapsedRealtime()
                                 Log.i("TV_PERF", "rebuffer_start request=$request bytes=${allocator?.totalBytesAllocated}")
+                                liveTrace?.snapshot("rebuffer_start")
                             }
                         } else {
                             finishRebuffer(if (player.playbackState == Player.STATE_READY) "ready" else "state")
@@ -686,7 +777,8 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                 override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long,
                     elapsedSinceLastFeedMs: Long) {
                     if (measureMotion) Log.i("ZapClock","underrun r=$request gapMs=$elapsedSinceLastFeedMs")
-                    if (startClock == null) Log.w("TV_PERF", "audio_underrun request=$request gapMs=$elapsedSinceLastFeedMs")
+                    if (sony) Log.w("TV_PERF", "audio_underrun request=$request gapMs=$elapsedSinceLastFeedMs")
+                    if (!inBackground && liveTrace != null && isCurrent(eventTime)) liveTrace?.underrun()
                 }
 
                 override fun onLoadStarted(
@@ -745,6 +837,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                         output !is Surface || output != surface?.holder?.surface
                     ) return
                     frameRendered = true
+                    liveTrace?.snapshot("first_frame", eventTime.totalBufferedDurationMs, renderTimeMs)
                     videoCodecPreparation?.clear()
                     if (reportedVideoSize == VideoSize.UNKNOWN) {
                         reportedVideoSize = player?.videoSize ?: VideoSize.UNKNOWN
@@ -773,6 +866,15 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
                         if (generation != tuneGeneration || selection != selectionRevision ||
                             inBackground || destination !== surface || !isCurrent(eventTime)) return@publish
                         framePresented = true
+                        liveTrace?.presented()
+                        if (limitZapBuffer && liveHttp != null && playerReused && !resumedSource &&
+                            !defaultBufferForBenchmark && !catchup
+                        ) {
+                            val id = request
+                            zapBuffer = SonyZapBuffer(SystemClock.elapsedRealtime()) { bufferedUs ->
+                                Log.i("TV_PERF", "zap_defer_load request=$id bufferedMs=${bufferedUs / 1000}")
+                            }
+                        }
                         if (fccEnabled) {
                             visibleOutput = destination
                             presentLayers(destination,request)
@@ -811,6 +913,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
     private fun finishRebuffer(reason: String) {
         val started = rebufferAt ?: return
         Log.i("TV_PERF", "rebuffer_end request=$request ms=${SystemClock.elapsedRealtime() - started} reason=$reason")
+        liveTrace?.snapshot("rebuffer_end")
         rebufferAt = null
     }
 
@@ -905,6 +1008,7 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
         handler.removeCallbacks(expirePreload)
         source = next
         request = next.id
+        liveTrace?.request = next.id
         wantsPlayback = true
         attachOutput()
         active.play()
@@ -941,6 +1045,8 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
 
     fun pauseForBackground() {
         if (inBackground) return
+        liveTrace?.cancel()
+        zapBuffer = null
         inBackground = true
         if (fccEnabled && visibleOutput != null && surface !== visibleOutput) mediaId = null
         startClock?.allowPlayback(false, player)
@@ -987,12 +1093,35 @@ internal class SonyTvPlayback(context: Context, messenger: BinaryMessenger, priv
         detachPlayer()?.release()
     }
 
+    private fun retireLiveDownloads(nextRequest: Int? = null): SonyRequestOverlap? {
+        val oldRequest = liveTrace?.request ?: request
+        val overlap = if (liveHttp != null && nextRequest != null) {
+            SonyRequestOverlap { count, first, drained, both ->
+                Log.i("TV_PERF", "live_http_overlap oldRequest=$oldRequest request=$nextRequest " +
+                    "oldActive=$count firstNewUs=$first oldDrainedUs=$drained overlapUs=$both")
+            }
+        } else null
+        liveHttp?.let { calls ->
+            val started = SystemClock.elapsedRealtime()
+            calls.retire { count ->
+                overlap?.oldDrained(count)
+                val elapsed = SystemClock.elapsedRealtime() - started
+                Log.i("TV_PERF", "live_http_drained request=$oldRequest active=$count ms=$elapsed")
+            }
+            liveHttp = null
+        }
+        liveTrace?.cancel()
+        liveTrace = null
+        immediateHls?.discard()
+        immediateHls = null
+        return overlap
+    }
+
     private fun detachPlayer(): ExoPlayer? {
         videoCodecPreparation?.clear()
         videoCodecPreparation?.identify(null)
         videoSampleMime = null
-        immediateHls?.discard()
-        immediateHls = null
+        retireLiveDownloads()
         startupTrace?.finish()
         startupTrace = null
         val active = player
